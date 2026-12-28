@@ -78,14 +78,12 @@ def desktop_files(target, version):
         yield source, name
 
 
-def telegram_groups(version, scope):
+def telegram_files(version, scope):
     if scope not in ('all', 'android', 'desktop'):
         raise ValueError(f'Invalid Telegram scope: {scope}')
-    selected = {}
-    if scope != 'desktop':
-        selected['Android'] = [apk_name(version)]
+    selected = [apk_name(version)] if scope != 'desktop' else []
     if scope != 'android':
-        selected['Desktop'] = [
+        selected.extend(
             next(name for _, name, arch, fmt in _desktop_packages(target, version)
                  if (arch, fmt) == (architecture, extension))
             for target, architecture, extension in (
@@ -93,7 +91,7 @@ def telegram_groups(version, scope):
                 ('linux-amd64', 'amd64', 'AppImage'),
                 ('macos', 'arm64', 'dmg'),
             )
-        ]
+        )
     return selected
 
 

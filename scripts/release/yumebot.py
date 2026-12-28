@@ -1,4 +1,4 @@
-"""Send Android and desktop installers via the local Telegram Bot API."""
+"""Send a release preview followed by one installer group via the local Telegram Bot API."""
 
 import argparse
 import json
@@ -7,29 +7,43 @@ import re
 import time
 import urllib.error
 import urllib.request
+from html import escape
 from pathlib import Path
 
-from assets import check_files, telegram_groups
+from assets import check_files, release_tag, telegram_files
+from version import ROOT
+
+
+def preview(version, include_android):
+    photo = (ROOT / 'website/images/brand/project-preview.webp').resolve(strict=True)
+    repo = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+    url = escape(f'{repo}/releases/tag/{release_tag(version)}')
+    if version['channel'] == 'nightly':
+        lines = ['<b>YumeBox Nightly</b>', '', '⚠️ Nightly builds may be unstable. Use with caution.']
+    else:
+        lines = [f"<b>YumeBox {escape(version['name'])} ({version['code']})</b>"]
+    lines.extend(['', '<b>GitHub Release</b>', f'<a href="{url}">{url}</a>'])
+    if include_android:
+        lines.extend(['', 'The Android APK includes Geo data for both installs and updates.'])
+    return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
 
 
 def deliveries(directory, version, scope):
-    selected = telegram_groups(version, scope)
-    check_files(directory, [name for names in selected.values() for name in names])
-    result = {}
-    for platform, names in selected.items():
-        paths = [directory / name for name in names]
-        if not 1 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
-            raise ValueError(f'{platform} exceeds Telegram limits')
-        # The local Bot API reads the files directly, including packages larger than 50 MB.
-        if len(paths) == 1:
-            result[platform] = {'document': paths[0].resolve().as_uri()}
-        else:
-            result[platform] = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
-    return result
+    names = telegram_files(version, scope)
+    check_files(directory, names)
+    paths = [directory / name for name in names]
+    if not 1 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
+        raise ValueError('Installers exceed Telegram limits')
+    # Telegram requires a separate photo and at least two documents per album.
+    if len(paths) == 1:
+        packages = {'document': paths[0].resolve().as_uri()}
+    else:
+        packages = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
+    return {'preview': preview(version, scope != 'desktop'), 'installers': packages}
 
 
 def artifact_pattern(version, scope):
-    files = [name for names in telegram_groups(version, scope).values() for name in names]
+    files = telegram_files(version, scope)
     return files[0] if len(files) == 1 else '{' + ','.join(files) + '}'
 
 
@@ -46,7 +60,12 @@ def retry_after(reply):
 
 
 def send(payload, receipt):
-    method = 'sendDocument' if 'document' in payload else 'sendMediaGroup'
+    if 'photo' in payload:
+        method = 'sendPhoto'
+    elif 'document' in payload:
+        method = 'sendDocument'
+    else:
+        method = 'sendMediaGroup'
     url = f"http://127.0.0.1:8081/bot{os.environ['BOT_TOKEN']}/{method}"
     data = {'chat_id': os.environ['CHAT_ID'], **payload}
     if os.getenv('MESSAGE_THREAD_ID'):
