@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import nightly
 from assets import (ASSETS, DOWNLOAD_MANIFEST, GEO, SIGNATURE_FILES, android_manifest, apk_name,
-                    checksums, digest, download_targets, release_files,
+                    checksums, digest, download_catalog, download_targets, release_files,
                     release_tag, verification_files, verify_apk)
 from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
@@ -69,6 +69,31 @@ class ReleaseTest(unittest.TestCase):
                           ('v1.9.9', 7000), ('v1.9.9', 7001), ('pre-release', None)]:
             with self.subTest(tag=tag, code=code), self.assertRaises(ValueError):
                 check_stable_upgrade(version, tag, code)
+
+    def test_component_release_urls_and_upload_routing(self):
+        repo = 'YumeYucca/YumeBox'
+        for tag, archive in [('v1.1.0', 'v1.1.0'), ('pre-release', 'nightly')]:
+            name = 'YumeBox-openwrt-25.12-x86_64-v1.1.0.tar.gz'
+            targets = {name: dict(platform='openwrt', firmware='25.12', arch='x86_64', format='tar.gz')}
+            sizes = dict.fromkeys([name, 'latest.json', 'SHA256SUMS'], 1)
+            if tag != 'pre-release':
+                sizes['feed.json'] = 1
+            catalog = download_catalog(repo, tag, targets, sizes, dict.fromkeys(sizes, 'a' * 64))
+            self.assertEqual(catalog['packages']['openwrt'][0]['href'],
+                             f'https://github.com/{repo}-OpenWrt/releases/download/{archive}/{name}')
+            self.assertEqual(catalog['assets']['latest.json']['href'],
+                             f'https://github.com/{repo}/releases/download/{tag}/latest.json')
+            if 'feed.json' in sizes:
+                self.assertEqual(catalog['assets']['feed.json']['href'],
+                                 f'https://github.com/{repo}-OpenWrt/releases/download/feed-{tag}/feed.json')
+        with (patch.dict(os.environ, GITHUB_REPOSITORY=repo), tempfile.TemporaryDirectory() as tmp,
+              patch.object(nightly, 'dispatch') as dispatch, patch.object(subprocess, 'run') as upload):
+            package = Path(tmp, name)
+            package.write_bytes(b'archive')
+            web = Path(tmp, 'YumeBox-web.zip')
+            nightly.upload([package, web])
+            dispatch.assert_called_once_with('archives', {'files': {name: digest(package)}})
+            upload.assert_called_once_with(['gh', 'release', 'upload', 'pre-release', web], check=True)
 
     def test_public_inventory(self):
         for feed, total in [('false', 107), ('true', 258)]:
@@ -187,7 +212,8 @@ class ReleaseTest(unittest.TestCase):
 
     def test_build_scopes(self):
         cases = [
-            (['download', 'docs/install.md'], 'none', 'none'),
+            (['download', 'Download', '.gitmodules', 'Kernel-Builder', 'YumeBox-OpenWrt',
+              '.github/workflows/components.yml', 'docs/install.md'], 'none', 'none'),
             (['scripts/release/openwrt_feed.py', 'openwrt/tests/feed.py'], 'checks', 'checks'),
             (['scripts/desktop/idroid.py', 'openwrt/tests/router.mjs'], 'desktop-only', 'macos'),
             (['desktop/packaging/darwin/Network.swift'], 'desktop-only', 'macos'),

@@ -18,7 +18,7 @@ new file mode 100644
 index 0000000..04e2511
 --- /dev/null
 +++ b/crates/meow-app/src/embed.rs
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,53 @@
 +//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
 +
 +#![allow(dead_code, unused_imports)]
@@ -26,6 +26,8 @@ index 0000000..04e2511
 +pub mod geodata_fetch;
 +pub mod log_sanitizer;
 +pub mod memory_reclaim;
++#[cfg(feature = "surge-module-core")]
++pub mod module_refresh;
 +pub mod subscription_refresh;
 +
 +include!("main.rs");
@@ -123,9 +125,9 @@ index 16f9314..de9ee62 100644
 +    pub hijack_dns: bool,
 +}
 +
- #[derive(Subcommand)]
- enum Command {
-     /// Send one unicast ARP reply to a selected LAN client (Linux only)
+ impl Args {
+     fn config_path(&self) -> String {
+         let Some(dir) = &self.directory else {
 @@ -315,7 +326,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
  where
      S: tracing::Subscriber + Send + Sync + 'static,
@@ -143,9 +145,8 @@ index 16f9314..de9ee62 100644
      if let Some(cmd) = &args.command {
          return handle_subcommand(cmd, &args);
      }
-@@ -609,15 +621,20 @@ fn run_application_inner(
-         args.config.clone()
-     };
+@@ -625,14 +637,19 @@ fn run_application_inner(
+     let config_path = args.config_path();
  
 +    let (memory_profile, provider_cache) = match args.embedded_profile {
 +        Some(raw) => (Some(raw), Some(meow_config::resource_cache_dir_for_config_path(&config_path))),
@@ -289,7 +290,13 @@ index 16f9314..de9ee62 100644
                  raw_config,
                  tunnel,
                  config_path,
-@@ -1266,7 +1312,7 @@ async fn run(
+@@ -1288,4 +1334,4 @@ async fn run(
+     #[cfg(feature = "surge-module-core")]
+-    tokio::spawn(meow_app::module_refresh::run_loop(
++    tokio::spawn(crate::module_refresh::run_loop(
+         Arc::clone(&raw_config),
+         tunnel.clone(),
+@@ -1304,7 +1350,7 @@ async fn run(
          let cache_dir = geodata_cache_dir.clone();
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {

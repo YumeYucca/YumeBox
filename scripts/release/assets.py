@@ -131,7 +131,11 @@ def download_manifest(repo, tag, targets, sizes):
         size = sizes[name]
         if size <= 0:
             raise ValueError(f'Empty package for {tag}: {name}')
-        record = dict(name=name, href=f'{base}/{quote(name, safe="")}', size=size,
+        location = base
+        if repo == 'YumeYucca/YumeBox' and target['platform'] == 'openwrt':
+            archive_tag = 'nightly' if tag == NIGHTLY_TAG else tag
+            location = f'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/{archive_tag}'
+        record = dict(name=name, href=f'{location}/{quote(name, safe="")}', size=size,
                       arch=target['arch'], format=target['format'])
         if 'firmware' in target:
             record['firmware'] = target['firmware']
@@ -146,8 +150,12 @@ def download_catalog(repo, tag, targets, sizes, hashes):
         for package in packages:
             package['sha256'] = hashes[package['name']]
     base = f'https://github.com/{repo}/releases/download/{quote(tag, safe="")}'
+    feed_base = f'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/feed-{tag}'
+    dedicated = repo == 'YumeYucca/YumeBox' and tag != NIGHTLY_TAG and 'feed.json' in hashes
+    metadata = {*SIGNATURE_FILES, DOWNLOAD_MANIFEST, 'latest.json'}
     catalog['assets'] = {
-        name: dict(href=f'{base}/{quote(name, safe="")}', size=sizes[name], sha256=hashes[name])
+        name: dict(href=f'{feed_base if dedicated and name not in metadata else base}/{quote(name, safe="")}',
+                   size=sizes[name], sha256=hashes[name])
         for name in sorted(hashes.keys() - targets.keys())
     }
     return catalog

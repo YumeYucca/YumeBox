@@ -33,7 +33,8 @@ def classify(paths, *, pr=False):
     targets = set()
     for path in paths:
         if (path.startswith(('docs/', 'website/', 'analytics/')) or path.endswith('.md')
-                or path in ('.gitignore', 'download')):
+                or path in ('.gitignore', '.gitmodules', 'download', 'Download', 'Kernel-Builder', 'YumeBox-OpenWrt',
+                            '.github/workflows/components.yml')):
             continue
         if path in CHECK_FILES:
             targets.add('checks')

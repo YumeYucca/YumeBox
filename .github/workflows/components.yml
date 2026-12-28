@@ -1,0 +1,113 @@
+name: Components
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  push:
+    branches: [Moe]
+    paths: [Download, Kernel-Builder, YumeBox-OpenWrt, .gitmodules, .github/workflows/components.yml, 'android/kernel/**', android/kernel.properties]
+  workflow_dispatch:
+    inputs:
+      component:
+        type: choice
+        options: [check, kernels, download]
+        default: check
+      release_mode:
+        type: choice
+        options: [official, custom]
+        default: official
+      kernel_repository:
+        type: string
+        description: Custom kernel repository URL
+      kernel_runtime:
+        type: choice
+        options: [auto, mihomo, concord, clash-rs, meow-rs]
+        default: auto
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    if: github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      kernels: ${{ steps.scope.outputs.kernels }}
+      download: ${{ steps.scope.outputs.download }}
+      builder: ${{ steps.scope.outputs.builder }}
+      gateway: ${{ steps.scope.outputs.gateway }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          COMPONENT: ${{ inputs.component }}
+        run: |
+          echo "builder=$(git rev-parse HEAD:Kernel-Builder)" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(git rev-parse HEAD:Download)" >> "$GITHUB_OUTPUT"
+          if [[ $GITHUB_EVENT_NAME == schedule || $COMPONENT == kernels ]] ||
+             { [[ $GITHUB_EVENT_NAME == push ]] && ! git diff --quiet "$BEFORE" HEAD -- Kernel-Builder android/kernel android/kernel.properties; }; then
+            echo 'kernels=true' >> "$GITHUB_OUTPUT"
+          fi
+          if [[ $COMPONENT == download ]] || { [[ $GITHUB_EVENT_NAME == push ]] && ! git diff --quiet "$BEFORE" HEAD -- Download; }; then
+            echo 'download=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check the pinned components
+        run: |
+          git submodule status
+          node --test Download/test/downloads.test.mjs
+          python3 -m compileall -q YumeBox-OpenWrt
+          python3 android/kernel/builder/kernel_builder.py validate-config --env Kernel-Builder/.env --config android/kernel/channels.json --github-output "$RUNNER_TEMP/config"
+          python3 openwrt/tests/feed.py
+  download:
+    needs: check
+    if: needs.check.outputs.download == 'true' && vars.DEPLOY_DOWNLOAD_GATEWAY == 'true'
+    uses: YumeYucca/Download/.github/workflows/deploy.yml@7589ce9ff39a3ac7152c07d354a8c2f424177d7b
+    with:
+      revision: ${{ needs.check.outputs.gateway }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  kernels:
+    needs: check
+    if: needs.check.outputs.kernels == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    concurrency:
+      group: dispatch-kernel-builder
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: YumeYucca/Kernel-Builder
+          ref: ${{ needs.check.outputs.builder }}
+          ssh-key: ${{ secrets.KERNEL_BUILDER_DEPLOY_KEY }}
+          fetch-depth: 0
+      - name: Run the pinned builder against this exact YumeBox commit
+        env:
+          MODE: ${{ inputs.release_mode || 'official' }}
+          REPOSITORY: ${{ inputs.kernel_repository }}
+          RUNTIME: ${{ inputs.kernel_runtime || 'auto' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -n --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" \
+            --arg mode "$MODE" --arg repository "$REPOSITORY" --arg runtime "$RUNTIME" \
+            '{sha:$sha, run:$run, mode:$mode, repository:$repository, runtime:$runtime}' > kernel-request.json
+          git add -- kernel-request.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Build kernels for YumeBox $GITHUB_SHA"
+          # Only the dispatch branch is replaceable. Moe stays pinned to the reviewed builder.
+          git push --force-with-lease origin HEAD:refs/heads/ci/kernel
+          path="repos/YumeYucca/Kernel-Builder/actions/workflows/build-kernels.yml/runs?event=push&head_sha=$(git rev-parse HEAD)"
+          for attempt in {1..30}; do
+            run=$(gh api "$path" --jq '.workflow_runs[0].id // empty')
+            if [[ -n $run ]]; then
+              echo "[Kernel build](https://github.com/YumeYucca/Kernel-Builder/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
+              gh run watch --repo YumeYucca/Kernel-Builder "$run" --interval 30 --exit-status --compact
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

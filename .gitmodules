@@ -1,6 +1,7 @@
-[submodule "download"]
+[submodule "Download"]
 	path = Download
-	url = https://github.com/YumeYucca/download.git
+	url = https://github.com/YumeYucca/Download.git
+	branch = main
 [submodule "Kernel-Builder"]
 	path = Kernel-Builder
 	url = https://github.com/YumeYucca/Kernel-Builder.git

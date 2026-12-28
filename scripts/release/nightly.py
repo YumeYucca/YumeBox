@@ -11,6 +11,7 @@ from time import sleep
 
 from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files
 from ci.openwrt_targets import common_target
+from openwrt_dispatch import APP_REPO, ARCHIVE_TAG, dispatch, remote_assets
 from plan import NIGHTLY_NOTES
 from version import resolve
 
@@ -91,7 +92,12 @@ def ready_for_increment():
 def assets(release_id):
     pages = subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
                                      f'repos/{{owner}}/{{repo}}/releases/{release_id}/assets?per_page=100'])
-    return {asset['name']: asset for page in json.loads(pages) for asset in page}
+    remote = {asset['name']: asset for page in json.loads(pages) for asset in page}
+    if os.environ.get('GITHUB_REPOSITORY') == APP_REPO:
+        for name, asset in remote_assets(ARCHIVE_TAG).items():
+            if name.startswith('YumeBox-openwrt-') and PACKAGE.fullmatch(name):
+                remote[name] = dict(asset, external=True)
+    return remote
 
 
 def rename(asset, name):
@@ -99,11 +105,19 @@ def rename(asset, name):
 
 
 def delete(asset):
+    if asset.get('external'):
+        raise ValueError('OpenWrt files must be retired by the archive publisher')
     api(f"releases/assets/{asset['id']}", 'DELETE')
 
 
 def upload(paths):
-    subprocess.run(['gh', 'release', 'upload', NIGHTLY_TAG, *paths], check=True)
+    if os.environ.get('GITHUB_REPOSITORY') == APP_REPO:
+        archives = {path.name: digest(path) for path in paths if path.name.startswith('YumeBox-openwrt-')}
+        if archives:
+            dispatch('archives', dict(files=archives))
+            paths = [path for path in paths if path.name not in archives]
+    if paths:
+        subprocess.run(['gh', 'release', 'upload', NIGHTLY_TAG, *paths], check=True)
 
 
 def inventory(builds):
@@ -134,7 +148,8 @@ def reconcile(remote, expected, *, allow_missing=False, keep=()):
         expected = {name: sha for name, sha in expected.items() if name in remote}
     verify(remote, expected)
     for name in remote.keys() - expected.keys() - set(keep):
-        if name in METADATA or PACKAGE.fullmatch(name):
+        # The archive publisher checks the live download catalog before removing any bundle.
+        if not remote[name].get('external') and (name in METADATA or PACKAGE.fullmatch(name)):
             delete(remote[name])
     return expected
 
@@ -409,7 +424,10 @@ def cleanup(repo, catalog):
     verify(remote, {k: v for k, v in pending.items() if k in remote})
     if public_catalog(repo, builds, remote) != catalog or find_release()['body'] != release['body']:
         raise ValueError('Nightly changed during cleanup')
-    for name in sorted(pending.keys() & remote.keys()):
+    archives = {name: pending[name] for name in pending.keys() & remote.keys() if remote[name].get('external')}
+    if archives:
+        dispatch('archives', dict(retire=archives))
+    for name in sorted((pending.keys() & remote.keys()) - archives.keys()):
         delete(remote[name])
     remaining = assets(release['id'])
     verify(remaining, expected)

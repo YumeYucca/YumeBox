@@ -59,6 +59,7 @@ jobs:
     needs: [packages, web]
     permissions:
       contents: write
+      actions: read
       attestations: write
       id-token: write
     uses: ./.github/workflows/reusable-publish-release.yml

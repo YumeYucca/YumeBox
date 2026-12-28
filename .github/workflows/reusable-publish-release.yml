@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   attestations: write
   id-token: write
 
@@ -70,8 +71,15 @@ jobs:
           python3 scripts/release/plan.py --check-latest "$previous_tag" < "$previous_manifest"
           manifest=$(jq -r 'select(.name == "feed.json") | .id' previous-assets.jsonl)
           if [[ -n "$manifest" ]]; then
-            test -s publish/feed.json || { echo '::error::The previous release provides a signed OpenWrt feed'; exit 1; }
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$manifest" > previous.json
+          else
+            gh api --paginate 'repos/YumeYucca/YumeBox-OpenWrt/releases?per_page=100' --jq '.[].tag_name' > feed-tags.txt
+            if grep -Fxq "feed-$previous_tag" feed-tags.txt; then
+              gh release download "feed-$previous_tag" -R YumeYucca/YumeBox-OpenWrt --pattern feed.json --output previous.json
+            fi
+          fi
+          if [[ -f previous.json ]]; then
+            test -s publish/feed.json || { echo '::error::The previous release provides a signed OpenWrt feed'; exit 1; }
             jq -e --slurpfile prev previous.json '.code > $prev[0].code and .keys == $prev[0].keys and
               (($prev[0].targets - .targets) | length == 0)' publish/feed.json
           fi
@@ -198,6 +206,14 @@ jobs:
             sha256sum "${files[@]}"
             echo EOF
           } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        if: github.repository == 'YumeYucca/YumeBox'
+        with:
+          repository: YumeYucca/YumeBox-OpenWrt
+          ssh-key: ${{ secrets.OPENWRT_ARCHIVE_DEPLOY_KEY }}
+          ref: main
+          path: feed
+          fetch-depth: 0
       - name: Verify and publish the release, then export its download catalog
         shell: bash
         env:
@@ -230,7 +246,11 @@ jobs:
             jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft or .prerelease | not)'
           base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
           while read -r hash file; do
-            curl -fsSL --retry 5 --retry-all-errors "$base/$file" -o "$file"
+            url="$base/$file"
+            if [[ $GITHUB_REPOSITORY == YumeYucca/YumeBox && $file != latest.json ]]; then
+              url="https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/feed-$TAG/$file"
+            fi
+            curl -fsSL --retry 5 --retry-all-errors "$url" -o "$file"
             echo "$hash  $file" | sha256sum -c -
           done <<< "$HASHES"
           printf 'Verified Android update manifest: `%s/latest.json`\n' "$base" >> "$GITHUB_STEP_SUMMARY"

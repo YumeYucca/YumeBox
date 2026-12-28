@@ -6,16 +6,15 @@ from pathlib import Path
 import re
 import subprocess
 from datetime import datetime, timezone, timedelta
-from time import sleep
 
 import nightly
+from openwrt_dispatch import FEED_REPO, dispatch, push_json, remote_assets
 from assets import digest, NIGHTLY_TAG
 from ci.openwrt_targets import bundle, feed_files, targets
 from version import artifact_version
 
 
 REPO = 'YumeYucca/YumeBox'
-FEED_REPO = 'YumeYucca/YumeBox-OpenWrt'
 CATALOG = Path('gateway/catalogs/openwrt-nightly.json')
 
 
@@ -119,29 +118,12 @@ def active_files(catalog):
     return files
 
 
-def push_json(root, path, data, message):
-    def git(*args):
-        subprocess.run(['git', '-C', root, *args], check=True)
-    path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
-    git('add', '--', path.relative_to(root))
-    git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit', '-m', message)
-    # Other channels maintain disjoint files in the same branch.
-    git('pull', '--rebase', 'origin', 'main')
-    git('push', 'origin', 'HEAD:main')
-    return subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
-
-
 def commit_catalog(catalog):
     push_json('gateway', CATALOG, catalog, f"Publish signed OpenWrt Nightly {catalog.get('common', catalog)['code']}")
 
 
 def feed_assets():
-    path = f'repos/{FEED_REPO}/releases/tags/{NIGHTLY_TAG}'
-    release = json.loads(subprocess.check_output(['gh', 'api', path]))
-    if release['draft'] or not release['prerelease']:
-        raise ValueError('Expected a published OpenWrt Nightly')
-    return {a['name']: a for a in release['assets']}
+    return remote_assets(NIGHTLY_TAG)
 
 
 def request_upload(request):
@@ -149,17 +131,7 @@ def request_upload(request):
     run = os.environ['GITHUB_RUN_ID']
     artifacts = nightly.api(f'actions/runs/{run}/artifacts?name=openwrt-feed&per_page=100')['artifacts']
     artifact, = [item for item in artifacts if item['name'] == 'openwrt-feed' and not item['expired']]
-    request.update(run=run, attempt=os.environ['GITHUB_RUN_ATTEMPT'], artifact=artifact['id'])
-    sha = push_json('feed', Path('feed/nightly.json'), request, f'Request signed Nightly feed from {run}')
-    path = f'repos/{FEED_REPO}/actions/workflows/publish.yml/runs?head_sha={sha}&event=push'
-    for _ in range(180):
-        sleep(10)
-        runs = json.loads(subprocess.check_output(['gh', 'api', path]))['workflow_runs']
-        if runs and runs[0]['status'] == 'completed':
-            if runs[0]['conclusion'] != 'success':
-                raise ValueError('OpenWrt upload failed: ' + runs[0]['html_url'])
-            return
-    raise TimeoutError(f'OpenWrt upload did not complete for {sha}')
+    dispatch('publish', dict(request, artifact=artifact['id']))
 
 
 def publish(version, run_id):
