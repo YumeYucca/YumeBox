@@ -22,7 +22,7 @@ define Package/yumebox-dashboard/install
 	$(INSTALL_DIR) $(1)/www/yumebox $(1)/usr/share/yumebox/licenses
 	$(INSTALL_DATA) $(YUME_DIST)/licenses/*.txt $(1)/usr/share/yumebox/licenses/
 	$(INSTALL_DATA) $(YUME_DIST)/web/index.html $(YUME_DIST)/web/icon.png \
-		$(YUME_DIST)/web/wasm_exec.js $(YUME_DIST)/web/*.wasm $(1)/www/yumebox/
+		$(YUME_DIST)/web/wasm_exec.js $(YUME_DIST)/web/*.wasm.gz $(1)/www/yumebox/
 	$(INSTALL_DIR) $(1)/www/yumebox/assets
 	$(INSTALL_DATA) $(YUME_DIST)/web/assets/* $(1)/www/yumebox/assets/
 endef

@@ -64,8 +64,8 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		m.Down = int64(float64(m.DownloadTotal-old.DownloadTotal) / seconds)
 		m.samples = append(history, sample{m.Rate, old.Sampled, now})
 	}
-	// The common case has the same rows or a few appended connections.
-	// Build an index only for the suffix that actually changed order.
+	// Snapshots have unique IDs. A close or insertion in the middle can
+	// leave both ends in order; only index the unmatched middle.
 	matched := 0
 	for matched < min(len(m.Connections), len(old.Connections)) {
 		current, previous := &m.Connections[matched], &old.Connections[matched]
@@ -77,21 +77,37 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		}
 		matched++
 	}
+	end, oldEnd := len(m.Connections), len(old.Connections)
+	for end > matched && oldEnd > matched {
+		current, previous := &m.Connections[end-1], &old.Connections[oldEnd-1]
+		if current.ID != previous.ID {
+			break
+		}
+		if valid {
+			compareCounters(current, previous, seconds)
+		}
+		end--
+		oldEnd--
+	}
 	var open map[string]*connection.Record
-	if matched < len(old.Connections) && matched < len(m.Connections) {
-		open = make(map[string]*connection.Record, len(m.Connections)-matched)
-		for i := matched; i < len(m.Connections); i++ {
+	if matched < oldEnd && matched < end {
+		open = make(map[string]*connection.Record, end-matched)
+		for i := matched; i < end; i++ {
 			open[m.Connections[i].ID] = &m.Connections[i]
 		}
 	}
 	const limit = 500
-	for i := matched; i < len(old.Connections); i++ {
+	for i := matched; i < oldEnd; i++ {
 		r := &old.Connections[i]
 		if current := open[r.ID]; current != nil {
 			if valid {
 				compareCounters(current, r, seconds)
 			}
 		} else if len(m.Closed) < limit {
+			if m.Closed == nil {
+				// Reserve the retained history and at least the net decrease.
+				m.Closed = make([]connection.Record, 0, min(limit, len(old.Closed)+max(1, oldEnd-end)))
+			}
 			closed := *r
 			closed.UploadRate, closed.DownloadRate = 0, 0
 			m.Closed = append(m.Closed, closed)

@@ -32,11 +32,13 @@ func TestProxyCountryAliases(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]FlaggedName{
-		"中国香港 Tokyo":      {"HK", "中国香港 Tokyo"},
-		"New York London": {"US", "New York London"},
-		"🇨🇦 - Tokyo":      {"CA", "Tokyo"},
-		"JP01":            {"JP", "JP01"},
-		"custom":          {"", "custom"},
+		"中国香港 Tokyo":                     {"HK", "中国香港 Tokyo"},
+		"New York London":                {"US", "New York London"},
+		"🇨🇦 - Tokyo":                     {"CA", "Tokyo"},
+		"東京 · \U0001F1EF\U0001F1F5 — 01": {"JP", "東京 01"},
+		"JP01 \U0001F1EF":                {"JP", "JP01 \U0001F1EF"},
+		"JP01":                           {"JP", "JP01"},
+		"custom":                         {"", "custom"},
 	} {
 		if got := ExtractName(name); got != want {
 			t.Fatalf("ExtractName(%q) = %+v, want %+v", name, got, want)

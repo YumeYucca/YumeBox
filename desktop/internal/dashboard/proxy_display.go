@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 )
@@ -90,29 +91,32 @@ func ExtractName(raw string) FlaggedName {
 	if name == "" {
 		return FlaggedName{"", raw}
 	}
-	runes := []rune(name)
-	for i := 0; i+1 < len(runes); i++ {
-		if !isRegionalIndicator(runes[i]) || !isRegionalIndicator(runes[i+1]) {
+	// Both regional indicators are four-byte UTF-8 runes. Slice the label
+	// at their byte offsets instead of rebuilding both sides from runes.
+	for i, first := range name {
+		if !isRegionalIndicator(first) {
 			continue
 		}
-		code := string(rune('A'+runes[i]-0x1F1E6)) + string(rune('A'+runes[i+1]-0x1F1E6))
-		before := strings.TrimRightFunc(string(runes[:i]), isNameSeparator)
-		after := strings.TrimLeftFunc(string(runes[i+2:]), isNameSeparator)
-		parts := make([]string, 0, 2)
-		if before != "" {
-			parts = append(parts, before)
+		second, size := utf8.DecodeRuneInString(name[i+4:])
+		if !isRegionalIndicator(second) {
+			continue
 		}
-		if after != "" {
-			parts = append(parts, after)
+		code := string([]byte{byte('A' + first - 0x1F1E6), byte('A' + second - 0x1F1E6)})
+		before := strings.TrimRightFunc(name[:i], isNameSeparator)
+		after := strings.TrimLeftFunc(name[i+4+size:], isNameSeparator)
+		display := before
+		if before == "" {
+			display = after
+		} else if after != "" {
+			display = before + " " + after
 		}
-		display := strings.Join(parts, " ")
 		if display == "" {
 			display = name
 		}
 		return FlaggedName{code, display}
 	}
-	// The display name stays untouched. Reuse the flag scan's scratch
-	// runes so even case mappings that change UTF-8 width compare correctly.
+	// Case mappings can change UTF-8 width; compare the folded runes.
+	runes := []rune(name)
 	for i, r := range runes {
 		runes[i] = unicode.ToLower(r)
 	}

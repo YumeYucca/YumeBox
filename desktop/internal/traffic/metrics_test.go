@@ -156,6 +156,21 @@ func TestCompareMixedPrefixAndReorderedSuffix(t *testing.T) {
 	assertClosedHistory(t, next.Closed, old.Connections[3:4])
 }
 
+func TestCompareCloseBetweenStableRows(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	old := Metrics{Sampled: at, Connections: []connection.Record{
+		{ID: "a", Upload: 11}, {ID: "b"}, {ID: "c", Download: 4}, {ID: "d", Start: "old"},
+	}}
+	next := Metrics{Connections: []connection.Record{
+		{ID: "a", Upload: 18}, {ID: "c", Download: 13}, {ID: "d", Start: "new", Upload: 10},
+	}}
+	next.Compare(&old, at.Add(time.Second))
+	assertClosedHistory(t, next.Closed, old.Connections[1:2])
+	if next.Connections[0].UploadRate != 7 || next.Connections[1].DownloadRate != 9 || next.Connections[2].UploadRate != 0 {
+		t.Fatal("closing a middle row lost rates or carried them over to a different session")
+	}
+}
+
 func BenchmarkCompare(b *testing.B) {
 	at := time.Unix(1_700_000_000, 0)
 	now := at.Add(time.Second)

@@ -105,6 +105,7 @@ func TestConnectionPollKeepsPreviousResultOnFailure(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{"connections":[{"id":"keep","upload":10},{"id":"keep"}]}`,
+		`{"connections":[{"id":"keep","upload":9},{"id":"keep"}]}`,
 		`{"connections":[{"id":""}]}`,
 		`{"connections":[{"id":"keep","upload":10}],"memory":false}`,
 		`{"connections":[{"id":"keep","upload":10}]}{}`,
@@ -174,9 +175,11 @@ func TestConnectionCachePreservesOnlyMatchingData(t *testing.T) {
 		return snapshot
 	}
 	const initial = `{"id":"one","metadata":{"processPath":"C:\\Program Files\\Test.exe"},"upload":9,"download":7,"start":"a"}`
-	old := poll(initial)
+	const other = `{"id":"other"}`
+	old := poll(initial + "," + other)
 	cached := c.connections.Load().rows["one"]
-	updated := poll(strings.Replace(initial, `:9,`, `:123456,`, 1))
+	changed := strings.Replace(initial, `:9,`, `:123456,`, 1)
+	updated := poll(changed + "," + other)
 	if cached == nil || c.connections.Load().rows["one"] != cached {
 		t.Fatal("a counter change rebuilt the entire record")
 	}
@@ -187,6 +190,10 @@ func TestConnectionCachePreservesOnlyMatchingData(t *testing.T) {
 	updated.Compare(old, old.Sampled.Add(time.Second))
 	if updated.Connections[0].UploadRate != 123447 || old.Connections[0].Upload != 9 || cached.record.UploadRate != 0 {
 		t.Fatal("per-sample rates leaked between snapshots")
+	}
+	poll(changed)
+	if _, ok := c.connections.Load().rows["other"]; ok || c.connections.Load().rows["one"] != cached {
+		t.Fatal("a shorter poll did not retain only the matching prefix")
 	}
 	poll(strings.Replace(initial, `"a"`, `"b"`, 1))
 	if c.connections.Load().rows["one"] == cached {

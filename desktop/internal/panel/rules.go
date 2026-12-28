@@ -179,9 +179,13 @@ func FilterRules(all []*RuleRow, query string, order RuleOrder) []*RuleRow {
 		filtered = slices.Clone(all)
 	} else {
 		for _, row := range all {
-			if match.Fields(row.Kind, row.Content, row.Target) {
-				filtered = append(filtered, row)
+			if !match.Fields(row.Kind, row.Content, row.Target) {
+				continue
 			}
+			if filtered == nil {
+				filtered = make([]*RuleRow, 0, min(64, len(all)))
+			}
+			filtered = append(filtered, row)
 		}
 	}
 	if order != (RuleOrder{}) {
