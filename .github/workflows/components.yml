@@ -78,7 +78,7 @@ jobs:
     environment: openwrt-nightly-signing
     strategy:
       matrix:
-        publisher: [archives, publish]
+        publisher: [stable, publish]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -89,7 +89,7 @@ jobs:
         with:
           repository: YumeYucca/OpenWrt
           ref: ${{ steps.publisher.outputs.sha }}
-          ssh-key: ${{ matrix.publisher == 'archives' && secrets.OPENWRT_ARCHIVE_DEPLOY_KEY || secrets.OPENWRT_FEED_DEPLOY_KEY }}
+          ssh-key: ${{ matrix.publisher == 'stable' && secrets.OPENWRT_ARCHIVE_DEPLOY_KEY || secrets.OPENWRT_FEED_DEPLOY_KEY }}
           path: feed
           fetch-depth: 0
       - name: Verify existing files through the pinned publisher

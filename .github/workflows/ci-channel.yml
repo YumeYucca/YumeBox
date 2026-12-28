@@ -134,12 +134,11 @@ jobs:
       github.repository == 'YumeYucca/YumeBox' &&
       contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    timeout-minutes: 35
     outputs:
       notify_scope: ${{ steps.publish.outputs.notify_scope }}
     permissions:
       contents: write
-      actions: read
     concurrency:
       group: nightly-release
       queue: max
@@ -161,15 +160,6 @@ jobs:
         run: |
           python3 scripts/release/assets.py release
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
-      - id: publisher
-        run: echo "sha=$(git rev-parse HEAD:Wrt)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: YumeYucca/OpenWrt
-          ssh-key: ${{ secrets.OPENWRT_ARCHIVE_DEPLOY_KEY }}
-          ref: ${{ steps.publisher.outputs.sha }}
-          path: feed
-          fetch-depth: 0
       - name: Roll selected platforms into the shared Nightly pre-release
         id: publish
         env:

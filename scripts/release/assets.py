@@ -131,11 +131,7 @@ def download_manifest(repo, tag, targets, sizes):
         size = sizes[name]
         if size <= 0:
             raise ValueError(f'Empty package for {tag}: {name}')
-        location = base
-        if repo == 'YumeYucca/YumeBox' and target['platform'] == 'openwrt':
-            archive_tag = 'nightly' if tag == NIGHTLY_TAG else tag
-            location = f'https://github.com/YumeYucca/OpenWrt/releases/download/{archive_tag}'
-        record = dict(name=name, href=f'{location}/{quote(name, safe="")}', size=size,
+        record = dict(name=name, href=f'{base}/{quote(name, safe="")}', size=size,
                       arch=target['arch'], format=target['format'])
         if 'firmware' in target:
             record['firmware'] = target['firmware']

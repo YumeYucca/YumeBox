@@ -45,7 +45,7 @@ jobs:
           skip-decompress: true
           merge-multiple: true
           path: publish
-      - name: Include the native OpenWrt feed in the same stable release
+      - name: Stage the signed OpenWrt feed for separate publication and combined checksums
         if: env.OPENWRT_FEED == 'true'
         uses: actions/download-artifact@v8.0.2
         with:
