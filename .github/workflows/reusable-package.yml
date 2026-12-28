@@ -78,29 +78,6 @@ jobs:
           python3 scripts/android/check_architecture.py
           grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
 
-  geo:
-    needs: plan
-    if: inputs.scope != 'pages'
-    name: Geo
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/shared-cache
-        with:
-          path: build/geo
-          key: geo-${{ hashFiles('scripts/geo.py') }}
-      - name: Verify all three pinned databases
-        run: python3 scripts/geo.py
-      - uses: ./.github/actions/upload-file
-        with: {path: build/geo/geoip.metadb, retention-days: 1}
-      - uses: ./.github/actions/upload-file
-        with: {path: build/geo/geosite.dat, retention-days: 1}
-      - uses: ./.github/actions/upload-file
-        with: {path: build/geo/GeoLite2-ASN.mmdb, retention-days: 1}
-
   native:
     if: inputs.scope == 'all' || inputs.scope == 'android'
     needs: plan
@@ -116,7 +93,7 @@ jobs:
 
   desktop:
     if: inputs.scope == 'all' || inputs.scope == 'desktop'
-    needs: [plan, geo]
+    needs: plan
     name: ${{ matrix.label }}
     permissions:
       contents: read
@@ -168,12 +145,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: nightly-2026-12-27
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
-          merge-multiple: true
-          skip-decompress: true
-          path: desktop/build/geo
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
       - name: Run desktop Go tests against the installed Linux payload
@@ -252,39 +223,10 @@ jobs:
         if: steps.files.outputs.file3
         with: {path: '${{ steps.files.outputs.file3 }}'}
 
-  macos-override:
-    name: macOS override compiler
-    if: inputs.scope != 'android' && inputs.scope != 'pages'
-    runs-on: macos-26
-    permissions:
-      contents: read
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: desktop/go.mod
-          cache: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
-        with:
-          toolchain: nightly-2026-12-27
-      - name: Build the macOS compiler pair for both architectures
-        run: |
-          python3 scripts/desktop/override_tools.py darwin amd64 desktop/build/override-prebuilt/darwin-amd64
-          python3 scripts/desktop/override_tools.py darwin arm64 desktop/build/override-prebuilt/darwin-arm64
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: macos-override
-          path: desktop/build/override-prebuilt/
-          if-no-files-found: error
-          retention-days: 1
-
   macos:
     name: macOS
     if: inputs.scope != 'android' && inputs.scope != 'pages'
-    needs: [plan, geo, macos-override]
+    needs: plan
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 70
     permissions:
@@ -292,7 +234,8 @@ jobs:
     env:
       GOWORK: 'off'
       YUME_VERSION: ${{ needs.plan.outputs.version }}
-      YUME_DESKTOP_OVERRIDES: ${{ github.workspace }}/desktop/build/override-prebuilt
+      YUME_IDROID_CARGO_HOME: /work/workspace/desktop/build/idroid-cargo
+      YUME_IDROID_CARGO_OFFLINE: '1'
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -302,10 +245,9 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache: false
-      - uses: actions/download-artifact@v8.0.2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          name: macos-override
-          path: desktop/build/override-prebuilt
+          toolchain: nightly-2026-12-27
       - uses: ./.github/actions/shared-cache
         with:
           path: ${{ steps.go.outputs.GOMODCACHE }}
@@ -317,18 +259,25 @@ jobs:
           path: ${{ steps.go.outputs.GOCACHE }}
           key: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
           restore-keys: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-
-      - uses: actions/download-artifact@v8.0.2
+      - uses: ./.github/actions/shared-cache
         with:
-          pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
-          merge-multiple: true
-          skip-decompress: true
-          path: desktop/build/geo
+          path: desktop/build/idroid-cargo
+          key: idroid-cargo-${{ hashFiles('override/rust/Cargo.lock') }}
+          restore-keys: idroid-cargo-
+      - name: Prefetch override crates for the iDroid guest
+        env:
+          CARGO_HOME: ${{ github.workspace }}/desktop/build/idroid-cargo
+        run: python3 scripts/ci/idroid_darwin_toolchain.py fetch-cargo
+      - name: Download Darwin Rust and Go for the iDroid guest
+        run: python3 scripts/ci/idroid_darwin_toolchain.py download "$RUNNER_TEMP/darwin-toolchain"
       - name: Provision Xcode for the Swift network helper
         id: xcode
         uses: owngoal-dev/xcodebuild-linux-action-arm64@0e217dab9b4aa8656b2f12c4d65c9d89686805cb # v1.3.0
         with:
           enable-network: 'false'
           toolchain-extras-asset: ''
+      - name: Install Darwin toolchains into the iDroid guest
+        run: sudo python3 scripts/ci/idroid_darwin_toolchain.py install "$RUNNER_TEMP/darwin-toolchain" "${{ steps.xcode.outputs.root }}"
       - name: Install macOS packaging tools
         run: |
           mkdir -p "$RUNNER_TEMP/mac-tools"
@@ -364,7 +313,7 @@ jobs:
 
   android:
     if: inputs.scope == 'all' || inputs.scope == 'android'
-    needs: [plan, native, geo]
+    needs: [plan, native]
     uses: ./.github/workflows/reusable-build-apk-only.yml
     with:
       version: ${{ needs.plan.outputs.version }}
