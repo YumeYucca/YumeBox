@@ -45,8 +45,10 @@ jobs:
     concurrency:
       group: openwrt-nightly-publish
       queue: max
+    environment: openwrt-nightly-signing
     permissions:
-      contents: write
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -61,6 +63,13 @@ jobs:
           ssh-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           ref: main
           path: gateway
+          fetch-depth: 0
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: YumeYucca/YumeBox-OpenWrt
+          ssh-key: ${{ secrets.OPENWRT_FEED_DEPLOY_KEY }}
+          ref: main
+          path: feed
           fetch-depth: 0
       - name: Upload and verify all packages before switching the public feed
         env:

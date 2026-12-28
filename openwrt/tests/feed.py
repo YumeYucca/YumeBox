@@ -74,15 +74,16 @@ class FeedTest(unittest.TestCase):
         builds = {}
         release = dict(id=7, tag_name='pre-release', prerelease=True, draft=False)
 
-        def upload(paths):
-            for path in paths:
-                remote[path.name] = dict(digest='sha256:' + nightly.digest(path))
+        def upload(request):
+            for name, source in request['sources'].items():
+                remote[name] = dict(digest='sha256:' + nightly.digest(Path('public') / source))
+            nightly.verify(remote, request['files'])
 
         with (tempfile.TemporaryDirectory() as tmp, chdir(tmp),
               patch.object(nightly, 'api', side_effect=AssertionError('Unexpected GitHub API call')),
               patch.object(nightly, 'find_release', return_value=release),
-              patch.object(nightly, 'assets', return_value=remote),
-              patch.object(nightly, 'upload', side_effect=upload) as uploads,
+              patch.object(openwrt_feed, 'feed_assets', return_value=remote),
+              patch.object(openwrt_feed, 'request_upload', side_effect=upload) as uploads,
               patch.object(openwrt_feed, 'commit_catalog') as commits):
             openwrt_feed.CATALOG.parent.mkdir(parents=True)
             for quick, code, group in [(False, 42, nightly.OPENWRT_EXTRA), (True, 43, 'pages')]:
@@ -112,7 +113,9 @@ class FeedTest(unittest.TestCase):
                 uploads.assert_not_called()
                 commits.assert_not_called()
                 public.rename(f'public-{code}')
-                Path('upload').rename(f'upload-{code}')
+                self.assertTrue(all(entry['href'].startswith(
+                    'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/pre-release/')
+                    for entry in catalog.get('common', catalog)['assets'].values()))
 
     def test_quick_and_late_full_publish_independently(self):
         full = dict(version='1.1.0', code=1, keys={'apk': 'pinned'}, targets=['a', 'b'])

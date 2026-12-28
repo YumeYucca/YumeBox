@@ -185,7 +185,7 @@ jobs:
       contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
     permissions:
       actions: read
-      contents: write
+      contents: read
     uses: ./.github/workflows/openwrt-nightly.yml
     secrets: inherit
 

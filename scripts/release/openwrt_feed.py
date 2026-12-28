@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 from datetime import datetime, timezone, timedelta
+from time import sleep
 
 import nightly
 from assets import digest, NIGHTLY_TAG
@@ -14,6 +15,7 @@ from version import artifact_version
 
 
 REPO = 'YumeYucca/YumeBox'
+FEED_REPO = 'YumeYucca/YumeBox-OpenWrt'
 CATALOG = Path('gateway/catalogs/openwrt-nightly.json')
 
 
@@ -117,16 +119,47 @@ def active_files(catalog):
     return files
 
 
-def commit_catalog(catalog):
+def push_json(root, path, data, message):
     def git(*args):
-        subprocess.run(['git', '-C', 'gateway', *args], check=True)
-    CATALOG.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
-    git('add', '--', 'catalogs/' + CATALOG.name)
+        subprocess.run(['git', '-C', root, *args], check=True)
+    path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
+    git('add', '--', path.relative_to(root))
     git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit', '-m', f"Publish signed OpenWrt Nightly {catalog.get('common', catalog)['code']}")
+        'commit', '-m', message)
     # Other channels maintain disjoint files in the same branch.
     git('pull', '--rebase', 'origin', 'main')
     git('push', 'origin', 'HEAD:main')
+    return subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+
+
+def commit_catalog(catalog):
+    push_json('gateway', CATALOG, catalog, f"Publish signed OpenWrt Nightly {catalog.get('common', catalog)['code']}")
+
+
+def feed_assets():
+    path = f'repos/{FEED_REPO}/releases/tags/{NIGHTLY_TAG}'
+    release = json.loads(subprocess.check_output(['gh', 'api', path]))
+    if release['draft'] or not release['prerelease']:
+        raise ValueError('Expected a published OpenWrt Nightly')
+    return {a['name']: a for a in release['assets']}
+
+
+def request_upload(request):
+    # The destination workflow has its own contents:write token. Only metadata travels via Git.
+    run = os.environ['GITHUB_RUN_ID']
+    artifacts = nightly.api(f'actions/runs/{run}/artifacts?name=openwrt-feed&per_page=100')['artifacts']
+    artifact, = [item for item in artifacts if item['name'] == 'openwrt-feed' and not item['expired']]
+    request.update(run=run, attempt=os.environ['GITHUB_RUN_ATTEMPT'], artifact=artifact['id'])
+    sha = push_json('feed', Path('feed/nightly.json'), request, f'Request signed Nightly feed from {run}')
+    path = f'repos/{FEED_REPO}/actions/workflows/publish.yml/runs?head_sha={sha}&event=push'
+    for _ in range(180):
+        sleep(10)
+        runs = json.loads(subprocess.check_output(['gh', 'api', path]))['workflow_runs']
+        if runs and runs[0]['status'] == 'completed':
+            if runs[0]['conclusion'] != 'success':
+                raise ValueError('OpenWrt upload failed: ' + runs[0]['html_url'])
+            return
+    raise TimeoutError(f'OpenWrt upload did not complete for {sha}')
 
 
 def publish(version, run_id):
@@ -152,37 +185,30 @@ def publish(version, run_id):
     build = builds.get(group, {})
     if release['draft'] or build.get('code') != code or (not published and build.get('run') != run_id):
         raise ValueError('Expected the selected matrix currently published on pre-release')
-    remote = nightly.assets(release['id'])
     if published:
-        nightly.verify(remote, active_files(previous))
+        nightly.verify(feed_assets(), active_files(previous))
         print('This feed is already published')
         return
     catalog = dict(manifest, tag=NIGHTLY_TAG, run=run_id, packages={}, assets={})
-    stage = Path('upload')
-    stage.mkdir()
+    sources = {}
     for path in sorted(public.iterdir()):
         name = asset_name(path.name, code, quick)
-        sha = digest(path)
-        catalog['assets'][path.name] = dict(size=path.stat().st_size, sha256=sha,
-            href=f'https://github.com/{REPO}/releases/download/{NIGHTLY_TAG}/{name}')
-        if name in remote:
-            nightly.verify(remote, {name: sha})
-        else:
-            (stage / name).hardlink_to(path)
-    if pending := sorted(stage.iterdir()):
-        nightly.upload(pending)
+        sources[name] = path.name
+        catalog['assets'][path.name] = dict(size=path.stat().st_size, sha256=digest(path),
+            href=f'https://github.com/{FEED_REPO}/releases/download/{NIGHTLY_TAG}/{name}')
     catalog = merge_catalog(previous, catalog)
     expected = active_files(catalog)
-    nightly.verify(nightly.assets(release['id']), expected)
-    commit_catalog(catalog)
     # Keep the preceding snapshot available through the gateway cache transition.
     snapshots = previous.get('retained', []) if previous else []
     protected = set(expected) | (set(active_files(previous)) if previous else set())
+    retire = set()
     for retired in ([snapshots] if isinstance(snapshots, dict) else snapshots):
         if not re.fullmatch(r'\d+\.\d+\.\d+', retired['version']):
             raise ValueError('Invalid retained feed version')
-        for name in sorted((snapshot_files(retired) & remote.keys()) - protected):
-            nightly.delete(remote[name])
+        retire.update(snapshot_files(retired) - protected)
+    request_upload(dict(sources=sources, files=expected, retire=sorted(retire)))
+    nightly.verify(feed_assets(), expected)
+    commit_catalog(catalog)
 
 
 def main():
