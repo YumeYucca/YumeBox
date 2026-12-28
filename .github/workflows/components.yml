@@ -9,7 +9,7 @@ on:
     inputs:
       component:
         type: choice
-        options: [check, kernels, download]
+        options: [check, verify-dispatch, kernels, download]
         default: check
       release_mode:
         type: choice
@@ -70,9 +70,37 @@ jobs:
       revision: ${{ needs.check.outputs.gateway }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  verify-openwrt:
+    needs: check
+    if: inputs.component == 'verify-dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: openwrt-nightly-signing
+    strategy:
+      matrix:
+        publisher: [archives, publish]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: publisher
+        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: YumeYucca/YumeBox-OpenWrt
+          ref: ${{ steps.publisher.outputs.sha }}
+          ssh-key: ${{ matrix.publisher == 'archives' && secrets.OPENWRT_ARCHIVE_DEPLOY_KEY || secrets.OPENWRT_FEED_DEPLOY_KEY }}
+          path: feed
+          fetch-depth: 0
+      - name: Verify existing files through the pinned publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHER: ${{ matrix.publisher }}
+          PYTHONPATH: scripts/release
+        run: python3 -c 'import os, openwrt_dispatch as ci; ci.dispatch(os.environ["PUBLISHER"], dict(verify_only=True))'
   kernels:
     needs: check
-    if: needs.check.outputs.kernels == 'true'
+    if: needs.check.outputs.kernels == 'true' || inputs.component == 'verify-dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     concurrency:
@@ -87,6 +115,7 @@ jobs:
           fetch-depth: 0
       - name: Run the pinned builder against this exact YumeBox commit
         env:
+          VERIFY_ONLY: ${{ inputs.component == 'verify-dispatch' }}
           MODE: ${{ inputs.release_mode || 'official' }}
           REPOSITORY: ${{ inputs.kernel_repository }}
           RUNTIME: ${{ inputs.kernel_runtime || 'auto' }}
@@ -94,7 +123,8 @@ jobs:
         run: |
           jq -n --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" \
             --arg mode "$MODE" --arg repository "$REPOSITORY" --arg runtime "$RUNTIME" \
-            '{sha:$sha, run:$run, mode:$mode, repository:$repository, runtime:$runtime}' > kernel-request.json
+            --argjson verify "$VERIFY_ONLY" \
+            '{sha:$sha, run:$run, mode:$mode, repository:$repository, runtime:$runtime, verify_only:$verify}' > kernel-request.json
           git add -- kernel-request.json
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Build kernels for YumeBox $GITHUB_SHA"

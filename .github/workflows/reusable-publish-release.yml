@@ -206,12 +206,14 @@ jobs:
             sha256sum "${files[@]}"
             echo EOF
           } >> "$GITHUB_OUTPUT"
+      - id: publisher
+        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         if: github.repository == 'YumeYucca/YumeBox'
         with:
           repository: YumeYucca/YumeBox-OpenWrt
           ssh-key: ${{ secrets.OPENWRT_ARCHIVE_DEPLOY_KEY }}
-          ref: main
+          ref: ${{ steps.publisher.outputs.sha }}
           path: feed
           fetch-depth: 0
       - name: Verify and publish the release, then export its download catalog

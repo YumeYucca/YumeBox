@@ -14,15 +14,21 @@ APP_REPO = 'YumeYucca/YumeBox'
 ARCHIVE_TAG = 'nightly'
 
 
-def push_json(root, path, data, message):
+def push_json(root, path, data, message, *, branch='main'):
     def git(*args):
         subprocess.run(['git', '-C', root, *args], check=True)
     path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
     git('add', '--', path.relative_to(root))
     git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
         'commit', '-m', message)
-    git('pull', '--rebase', 'origin', 'main')
-    git('push', 'origin', 'HEAD:main')
+    if branch == 'main':
+        git('pull', '--rebase', 'origin', 'main')
+        git('push', 'origin', 'HEAD:main')
+    elif branch in ('ci/archives', 'ci/publish'):
+        # Dispatch branches carry only the pinned publisher plus a request, never change main.
+        git('push', '--force-with-lease', 'origin', 'HEAD:refs/heads/' + branch)
+    else:
+        raise ValueError('Unexpected dispatch branch')
     return subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
 
 
@@ -37,7 +43,8 @@ def dispatch(workflow, request):
     run = os.environ['GITHUB_RUN_ID']
     name = 'nightly' if workflow == 'publish' else workflow
     request.update(run=run, attempt=os.environ['GITHUB_RUN_ATTEMPT'])
-    sha = push_json('feed', Path('feed', name + '.json'), request, f'OpenWrt {name} from YumeBox run {run}')
+    sha = push_json('feed', Path('feed', name + '.json'), request, f'OpenWrt {name} from YumeBox run {run}',
+                    branch='ci/' + workflow)
     path = f'repos/{FEED_REPO}/actions/workflows/{workflow}.yml/runs?head_sha={sha}&event=push'
     for _ in range(180):
         sleep(10)
