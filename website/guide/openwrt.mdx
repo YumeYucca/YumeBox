@@ -17,7 +17,15 @@ icon: router
 
 ## 软件源
 
-**添加签名源**（只需一次）。[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)需包含 `install.sh` 和 `feed.json`。脚本验证公钥和索引签名后刷新软件列表。
+选择一个频道添加签名源。脚本会验证公钥和索引签名，再刷新软件列表。两个频道共用一个源配置，重复运行可以切换频道。切回稳定版不会自动降级已安装的包。
+
+**Nightly** 使用最近一次完整的 OpenWrt 构建，日常部分架构构建不会替换软件源。
+
+```sh
+wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --nightly --feed-only
+```
+
+**稳定版** 需等[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)包含 `install.sh` 和 `feed.json` 后才能使用。
 
 ```sh
 wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --feed-only

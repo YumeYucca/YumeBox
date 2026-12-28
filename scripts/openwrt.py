@@ -151,9 +151,11 @@ def installer(public, base, version):
     for token, name in [('USIGN', 'key-build.pub'), ('APK', 'public-key.pem')]:
         keys[name] = hashlib.sha256((public / name).read_bytes()).hexdigest()
         script = script.replace(f'@{token}_SHA@', keys[name])
-    script = script.replace('@BASE@', base).replace('@TARGETS@', '|'.join(paths))
+    channel = version.get('channel', 'stable')
+    apk_key = 'yumebox-nightly.pem' if channel == 'nightly' else 'yumebox.pem'
+    script = script.replace('@BASE@', base).replace('@TARGETS@', '|'.join(paths)).replace('@APK_KEY@', apk_key)
     (public / 'install.sh').write_text(script, encoding='utf8', newline='\n')
-    manifest = dict(version=version['base'], code=version['code'], keys=keys, targets=paths)
+    manifest = dict(version=version['base'], code=version['code'], channel=channel, keys=keys, targets=paths)
     (public / 'feed.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='ascii')
 
 

@@ -172,6 +172,18 @@ jobs:
           deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           manifest: download-catalog.json
 
+  openwrt-feed:
+    needs: [changes, release]
+    if: >-
+      github.ref == 'refs/heads/Moe' && vars.PUBLISH_OPENWRT_NIGHTLY == 'true' &&
+      needs.changes.outputs.openwrt_full == 'true' &&
+      contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/openwrt-nightly.yml
+    secrets: inherit
+
   telegram:
     needs: [packages, release, bot-api]
     if: needs.release.outputs.notify_scope != ''

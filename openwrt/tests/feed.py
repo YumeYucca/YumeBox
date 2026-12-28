@@ -17,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/release'))
+from openwrt_feed import check_update, source_version
 
 VERSION = dict(base='1.2.3', name='1.2.3', code=42)
 ROWS = list(targets())
@@ -28,6 +30,28 @@ if not SHELL and sys.platform == 'win32' and shutil.which('git'):
 
 
 class FeedTest(unittest.TestCase):
+    def test_nightly_source(self):
+        repo = dict(full_name='YumeYucca/YumeBox')
+        run = dict(id=12, head_repository=repo, repository=repo, head_branch='Moe',
+                   path='.github/workflows/ci-channel.yml', event='schedule',
+                   conclusion='success', created_at='2026-12-27T21:57:15Z')
+        files = {bundle(row, '1.1.0-261228.9131'): 'sha256:' + 'a' * 64 for row in ROWS}
+        self.assertEqual(source_version(run, files, '13')['code'], 9131)
+        for change in [dict(head_branch='Dev'), dict(event='pull_request'), dict(conclusion='failure'),
+                       dict(head_repository=dict(full_name='another/YumeBox'))]:
+            with self.assertRaises(ValueError):
+                source_version({**run, **change}, files, '13')
+        files.popitem()
+        with self.assertRaises(ValueError):
+            source_version(run, files, '13')
+
+    def test_nightly_rollover(self):
+        old = dict(code=1, keys={'apk': 'pinned'}, targets=['a', 'b'])
+        check_update(old, dict(old, code=2, targets=['a', 'b', 'c']))
+        for change in [dict(code=0), dict(keys={}), dict(targets=['a'])]:
+            with self.assertRaises(ValueError):
+                check_update(old, dict(old, **change))
+
     @unittest.skipUnless(SHELL, 'Requires a POSIX shell')
     def test_feed_refresh_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
@@ -194,6 +218,9 @@ esac
                 self.assertIn(f"{row['branch']}/{row['arch']}", script)
             if SHELL:
                 subprocess.run([SHELL, '-n', 'install.sh'], cwd=root, check=True)
+            installer(root, 'https://example.org/openwrt/nightly', dict(VERSION, channel='nightly'))
+            self.assertIn('/etc/apk/keys/yumebox-nightly.pem', (root / 'install.sh').read_text())
+            self.assertEqual(json.loads((root / 'feed.json').read_text())['channel'], 'nightly')
             with self.assertRaises(ValueError):
                 check_core(root / 'install.sh', 'amd64')
 
