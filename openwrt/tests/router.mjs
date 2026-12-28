@@ -24,11 +24,12 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 		commit: () => {}
 	};
 	const window = {};
+	const env = { token: 'fixture' };
 	const view = runInNewContext('(function(){' + source + '\n})()', {
 		window, URLSearchParams,
-		view: { extend: view => view }, E: () => {},
+		view: { extend: view => view }, E: (tag, attrs) => ({tag, ...attrs}),
 		location: { pathname: '/panel' },
-		L: { env: { token: 'fixture' }, hasViewPermission: () => writable },
+		L: { env, hasViewPermission: () => writable },
 		rpc: { declare: ({ method }) => methods[method] },
 		fs: { exec: (file, [action]) => {
 			assert.equal(file, '/etc/init.d/yumebox');
@@ -109,10 +110,24 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged, defaultOverride }) };
 		}
 	});
+	const frame = version => {
+		// Exercise the real render path with LuCI's package update timestamp.
+		env.resource_version = version;
+		return view.render();
+	};
 	view.render();
 	const call = (action, settings = {}) => window.yumeboxRouter(action, settings);
-	return { call, actions, values, profiles, requests };
+	return { call, actions, values, profiles, requests, frame };
 }
+
+test('panel HTML is cached per LuCI package revision', () => {
+	const { frame } = fixture();
+	const old = frame('26.322-100');
+	assert.equal(old.src, '/yumebox/?v=26.322-100');
+	assert.equal(frame('26.322-100').src, old.src);
+	assert.equal(frame('26.322-101').src, '/yumebox/?v=26.322-101');
+	assert.match(frame(undefined).src, /^\/yumebox\/\?v=\d+$/);
+});
 
 test('power controls start and stop the local core without saving a draft', async () => {
 	const { call, values, actions } = fixture();

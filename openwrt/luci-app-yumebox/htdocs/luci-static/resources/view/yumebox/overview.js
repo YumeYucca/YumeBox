@@ -316,6 +316,9 @@ return view.extend({
 
 	render: function() {
 		window.yumeboxRouter = router;
-		return E('iframe', { src: '/yumebox/', title: 'YumeBox' });
+		// LuCI changes its resource version after apk/opkg installs. The HTML
+		// selects a hashed WASM file, so it must refresh on the same boundary.
+		const version = encodeURIComponent(L.env.resource_version || Date.now());
+		return E('iframe', { src: '/yumebox/?v=' + version, title: 'YumeBox' });
 	}
 });
