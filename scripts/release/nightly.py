@@ -143,9 +143,19 @@ def reconcile(remote, expected, *, allow_missing=False, keep=()):
     return expected
 
 
+def retire_legacy_groups(builds):
+    # Read the original checksums before removing these groups. Their files
+    # then follow the same catalog handoff as any other superseded download.
+    migrate = False
+    for group in ('retired_downloads', 'previous_android'):
+        if group in builds:
+            del builds[group]
+            migrate = True
+    return migrate
+
+
 def queue_cleanup(builds, before):
     # Keep the old links alive through deployment, outside the new SHA256SUMS.
-    builds.pop('retired_downloads', None)
     pending = builds.pop('pending_cleanup', {}).get('remove', {})
     current = {name for build in builds.values() for name in build['files']}
     pending.update({name: before[name] for name in sorted(before.keys() - current - METADATA)})
@@ -345,25 +355,20 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     remote = assets(release_id)
     keep = builds.get('pending_cleanup', {}).get('remove', {})
     before = reconcile(remote, original, allow_missing=scope == 'all', keep=keep)
-    if 'android' in changed and 'android' in builds:
-        previous = builds['android']
-        apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk') and name in before}
-        if apk:
-            builds['previous_android'] = {**previous, 'files': apk}
+    migrate = retire_legacy_groups(builds)
     builds.update(changed)
     if not complete(builds):
         raise ValueError('Incomplete Nightly inventory; a newer full build is required')
-    migrate = 'retired_downloads' in builds or (website_catalog is None and bool(keep))
     if website_catalog is not None:
         queue_cleanup(builds, before)
     else:
-        builds.pop('retired_downloads', None)
+        migrate = migrate or bool(keep)
         builds.pop('pending_cleanup', None)
     expected, _ = inventory(builds)
     # On a same-commit retry the version gate keeps the original files. Restore
     # missing ones only from byte-identical inputs, never downgrade newer groups.
     missing = (original.keys() - before.keys()) & expected.keys()
-    if changed:
+    if changed or migrate:
         missing.discard('SHA256SUMS')
         missing.difference_update(name for group, name in MANIFESTS.items() if group in changed)
     if missing:
@@ -454,7 +459,7 @@ def refresh_catalog(repo, path):
     remote = assets(release['id'])
     before, _ = inventory(builds)
     reconcile(remote, before, keep=remote.keys() - METADATA)
-    migrate = 'retired_downloads' in builds
+    migrate = retire_legacy_groups(builds)
     queue_cleanup(builds, before)
     with tempfile.TemporaryDirectory() as folder:
         finish_release(Path(folder), release, builds, {}, before, remote, repo, path, migrate, refresh=True)

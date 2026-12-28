@@ -696,7 +696,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 91)
+        self.assertEqual(len(self.files), 90)
         self.assertEqual(self.files['latest.json'], android)
         self.assertEqual(json.loads(self.files[DESKTOP_MANIFEST])['versionCode'], resolve()['code'] + 3 * 15)
         self.assertIn(f'-{nightly_stamp(16)}.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
@@ -889,7 +889,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(nightly.ready_for_increment())
         self.assertNotIn('pending_cleanup', nightly.managed_builds(self.release))
 
-    def test_cleanup_migrates_legacy_checksums_without_removing_feed_or_previous_apk(self):
+    def test_cleanup_migrates_legacy_checksums_without_removing_feed_or_current_apk(self):
         self.roll(1, 'all')
         self.roll(2, 'android')
         original = self.files.copy()
@@ -911,10 +911,35 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.files, {**original, feed: b'signed index'})
         self.assertTrue(nightly.ready_for_increment())
 
-    def test_previous_apk_survives_until_the_next_android_roll(self):
+    def test_refresh_removes_legacy_previous_apk_after_catalog_switch(self):
+        self.roll(1, 'all')
+        original = self.files.copy()
+        tag = self.tag
+        builds = nightly.managed_builds(self.release)
+        old = 'YumeBox-android-v1.1.0-261228.9230.apk'
+        self.files[old] = b'previous'
+        builds['previous_android'] = dict(files={old: hashlib.sha256(self.files[old]).hexdigest()})
+        self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
+        self.release['body'] = nightly.notes(builds)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.devnull):
+            path = Path(tmp) / 'catalog.json'
+            nightly.refresh_catalog('owner/repo', path)
+            catalog = json.loads(path.read_text())
+            self.assertNotIn('previous_android', nightly.managed_builds(self.release))
+            self.assertEqual(self.files['SHA256SUMS'], original['SHA256SUMS'])
+            with patch.object(nightly, 'wait_for_catalog', side_effect=ValueError('stale')):
+                with self.assertRaisesRegex(ValueError, 'stale'):
+                    nightly.cleanup('owner/repo', catalog)
+            self.assertIn(old, self.files)
+            with patch.object(nightly, 'wait_for_catalog'):
+                nightly.cleanup('owner/repo', catalog)
+                nightly.cleanup('owner/repo', catalog)
+        self.assertEqual(self.files, original)
+        self.assertEqual(self.tag, tag)
+
+    def test_android_roll_keeps_only_current_apk(self):
         self.roll(1, 'all')
         first = json.loads(self.files['latest.json'])['packages'][0]['fileName']
-        original = self.files[first]
         self.assertEqual(self.roll(2, 'android'), 'android')
         second = json.loads(self.files['latest.json'])['packages'][0]['fileName']
         builds = nightly.managed_builds(self.release)
@@ -922,17 +947,18 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(builds['android']['downloads'], {
             second: dict(platform='android', arch='arm64', format='apk'),
         })
-        self.assertEqual(set(builds['previous_android']['files']), {first})
+        self.assertNotIn('previous_android', builds)
+        self.assertNotIn(first, self.files)
         visible, _ = self.release['body'].split(nightly.MARKER)
         self.assertNotIn(first, visible)
         self.assertNotIn(second, visible)
         self.roll(3, 'desktop')
         self.assertEqual(self.roll(1, 'android'), '')
-        self.assertEqual(self.files[first], original)
-        self.assertEqual(self.roll(4, 'all'), 'all')
-        self.assertNotIn(first, self.files)
         self.assertIn(second, self.files)
-        self.assertEqual(sum(n.endswith('.apk') for n in self.files), 2)
+        self.assertEqual(self.roll(4, 'all'), 'all')
+        self.assertNotIn(second, self.files)
+        current = json.loads(self.files['latest.json'])['packages'][0]['fileName']
+        self.assertEqual([n for n in self.files if n.endswith('.apk')], [current])
 
     def test_failed_manifest_swap_restores_downloads_and_can_retry(self):
         self.roll(20, 'all')
