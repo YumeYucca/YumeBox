@@ -34,7 +34,11 @@ command -v "$pm" >/dev/null || die "Expected $pm for $branch"
 command -v fw4 >/dev/null || die 'firewall4 is required'
 command -v wget >/dev/null || die 'HTTPS wget is required'
 url=$base
-[ "$pm" = opkg ] || url="$base/$branch-$arch.adb"
+if [ "$pm" = apk ]; then
+	url="$base/$branch-$arch.adb"
+elif [ "${base##*/}" = nightly ]; then
+	url="$base/$branch-$arch"
+fi
 echo "YumeBox: $branch $arch ($pm) $url"
 work=$(mktemp -d /tmp/yumebox-feed.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT

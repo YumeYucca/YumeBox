@@ -1,4 +1,4 @@
-"""Publish a complete Nightly feed without moving the app's rolling release."""
+"""Publish full and quick OpenWrt indexes without moving the app's rolling release."""
 import argparse
 import json
 import os
@@ -17,19 +17,21 @@ REPO = 'YumeYucca/YumeBox'
 CATALOG = Path('gateway/catalogs/openwrt-nightly.json')
 
 
-def asset_name(name, code):
+def asset_name(name, code, quick=False):
     # SDK package names already contain the revision and platform.
     if name.endswith(('.apk', '.ipk')):
         return name
     if name.endswith('.adb'):
         target = name.removeprefix('openwrt-').removesuffix('.adb')
         return f'OpenWrt-{target}-{code}.adb'
-    return f'OpenWrt-{code}-{name}'
+    prefix = 'OpenWrt-common' if quick else 'OpenWrt'
+    return f'{prefix}-{code}-{name}'
 
 
 def snapshot_files(manifest):
-    version = dict(base=manifest['version'], code=manifest['code'])
-    return {asset_name(name, version['code']) for name in feed_files(version)}
+    quick = bool(manifest.get('updated') or manifest.get('quick'))
+    version = dict(base=manifest['version'], code=manifest['code'], quick=quick)
+    return {asset_name(name, version['code'], quick) for name in feed_files(version)}
 
 
 def source_version(run, artifacts, current_run):
@@ -45,8 +47,11 @@ def source_version(run, artifacts, current_run):
         raise ValueError('Expected dated OpenWrt packages from the requested build')
     version = dict(channel='nightly', base=stamp[1], build_date=day, code=int(stamp[3]))
     expected = {bundle(row, artifact_version(version)) for row in targets()}
+    if set(artifacts) != expected:
+        version['quick'] = True
+        expected = {bundle(row, artifact_version(version)) for row in targets(full=False)}
     if set(artifacts) != expected or any(not re.fullmatch('sha256:[a-f0-9]{64}', d or '') for d in artifacts.values()):
-        raise ValueError('Only a complete OpenWrt matrix can replace the signed feed')
+        raise ValueError('Expected an entire quick or full OpenWrt matrix')
     return version
 
 
@@ -70,11 +75,46 @@ def source(run_id):
 
 def check_update(previous, manifest):
     if not previous:
+        if manifest.get('updated'):
+            raise ValueError('Publish a full feed before the first quick update')
         return
     if previous['keys'] != manifest['keys'] or not set(previous['targets']) <= set(manifest['targets']):
         raise ValueError('Refusing to change signing keys or drop published targets')
-    if previous['code'] > manifest['code']:
+    baseline = previous.get('common', previous) if manifest.get('updated') else previous
+    if baseline['code'] > manifest['code']:
         raise ValueError('Refusing to downgrade the OpenWrt Nightly feed')
+
+
+def merge_catalog(previous, incoming):
+    """Keep the full feed as the fallback for every target outside the quick matrix."""
+    check_update(previous, incoming)
+    if not previous:
+        return incoming
+    common = previous.get('common')
+    if incoming.get('updated'):
+        result = dict(previous, common=incoming)
+        replaced = [common] if common else []
+    else:
+        result = dict(incoming)
+        replaced = [previous]
+        if common:
+            if common['code'] > incoming['code']:
+                result['common'] = common
+            else:
+                replaced.append(common)
+    result['retained'] = [dict(version=s['version'], code=s['code'], quick=bool(s.get('updated')))
+                          for s in replaced]
+    return result
+
+
+def active_files(catalog):
+    files = {}
+    for group in [catalog, catalog.get('common')]:
+        if group:
+            for name, entry in group['assets'].items():
+                key = asset_name(name, group['code'], bool(group.get('updated')))
+                files[key] = entry['sha256']
+    return files
 
 
 def commit_catalog(catalog):
@@ -83,7 +123,7 @@ def commit_catalog(catalog):
     CATALOG.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
     git('add', '--', 'catalogs/' + CATALOG.name)
     git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit', '-m', f"Publish signed OpenWrt Nightly {catalog['code']}")
+        'commit', '-m', f"Publish signed OpenWrt Nightly {catalog.get('common', catalog)['code']}")
     # Other channels maintain disjoint files in the same branch.
     git('pull', '--rebase', 'origin', 'main')
     git('push', 'origin', 'HEAD:main')
@@ -94,31 +134,31 @@ def publish(version, run_id):
     if {p.name for p in public.iterdir()} != set(feed_files(version)):
         raise ValueError('Unexpected signed feed inventory')
     manifest = json.loads((public / 'feed.json').read_text())
+    quick = version.get('quick', False)
+    updated = [f"{r['branch']}/{r['arch']}" for r in targets(full=False)] if quick else []
     if (manifest['code'] != version['code'] or manifest['version'] != version['base']
-            or manifest['channel'] != 'nightly'):
+            or manifest['channel'] != 'nightly' or manifest.get('updated', []) != updated):
         raise ValueError('Signed feed version mismatch')
     previous = json.loads(CATALOG.read_text()) if CATALOG.exists() else None
     check_update(previous, manifest)
     release = nightly.find_release()
     builds = nightly.managed_builds(release)
-    if release['draft'] or builds.get(nightly.OPENWRT_EXTRA, {}).get('run') != run_id:
-        raise ValueError('Expected the full matrix currently published on pre-release')
+    group = 'pages' if quick else nightly.OPENWRT_EXTRA
+    if release['draft'] or builds.get(group, {}).get('run') != run_id:
+        raise ValueError('Expected the selected matrix currently published on pre-release')
     remote = nightly.assets(release['id'])
     code = version['code']
-    if previous and previous['code'] == code:
-        nightly.verify(remote, {asset_name(k, code): v['sha256'] for k, v in previous['assets'].items()})
+    baseline = previous.get('common', previous) if quick else previous
+    if baseline and baseline['code'] == code:
+        nightly.verify(remote, active_files(previous))
         print('This feed is already published')
         return
     catalog = dict(manifest, tag=NIGHTLY_TAG, run=run_id, packages={}, assets={})
-    if previous:
-        catalog['retained'] = dict(version=previous['version'], code=previous['code'])
     stage = Path('upload')
     stage.mkdir()
-    expected = {}
     for path in sorted(public.iterdir()):
-        name = asset_name(path.name, code)
+        name = asset_name(path.name, code, quick)
         sha = digest(path)
-        expected[name] = sha
         catalog['assets'][path.name] = dict(size=path.stat().st_size, sha256=sha,
             href=f'https://github.com/{REPO}/releases/download/{NIGHTLY_TAG}/{name}')
         if name in remote:
@@ -127,13 +167,17 @@ def publish(version, run_id):
             (stage / name).hardlink_to(path)
     if pending := sorted(stage.iterdir()):
         nightly.upload(pending)
+    catalog = merge_catalog(previous, catalog)
+    expected = active_files(catalog)
     nightly.verify(nightly.assets(release['id']), expected)
     commit_catalog(catalog)
     # Keep the preceding snapshot available through the gateway cache transition.
-    if previous and (retired := previous.get('retained')) and retired['code'] < previous['code']:
+    snapshots = previous.get('retained', []) if previous else []
+    protected = set(expected) | (set(active_files(previous)) if previous else set())
+    for retired in ([snapshots] if isinstance(snapshots, dict) else snapshots):
         if not re.fullmatch(r'\d+\.\d+\.\d+', retired['version']):
             raise ValueError('Invalid retained feed version')
-        for name in sorted(snapshot_files(retired) & remote.keys()):
+        for name in sorted((snapshot_files(retired) & remote.keys()) - protected):
             nightly.delete(remote[name])
 
 

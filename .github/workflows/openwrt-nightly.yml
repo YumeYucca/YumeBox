@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run:
-        description: Successful full Nightly run on Moe
+        description: Successful quick or full Nightly run on Moe
         type: string
         required: true
 

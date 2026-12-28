@@ -181,7 +181,6 @@ jobs:
     needs: [changes, release]
     if: >-
       github.ref == 'refs/heads/Moe' && vars.PUBLISH_OPENWRT_NIGHTLY == 'true' &&
-      needs.changes.outputs.openwrt_full == 'true' &&
       contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
     permissions:
       actions: read

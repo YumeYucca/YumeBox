@@ -19,7 +19,7 @@ icon: router
 
 选择一个频道添加签名源。脚本会验证公钥和索引签名，再刷新软件列表。两个频道共用一个源配置，重复运行可以切换频道。切回稳定版不会自动降级已安装的包。
 
-**Nightly** 使用最近一次完整的 OpenWrt 构建，日常部分架构构建不会替换软件源。
+**Nightly** 只更新本次构建覆盖的固件和架构。常用目标跟随快速构建，其余目标保留上次签名版本，每三天安排一次全量构建。已添加旧版 Nightly 源的 OpenWrt 24.10 用户需要重跑下方命令一次，切换到按架构选择的索引。25.12 和 SNAPSHOT 无需重新添加。
 
 ```sh
 wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --nightly --feed-only
