@@ -46,18 +46,18 @@ def validate(site):
             or 'instantiateStreaming(response' not in html or 'window.yumeboxDrawInstances =' not in html):
         raise ValueError('Invalid WASM loader or digest')
     manifest = json.loads(html.split('window.yumeboxAssets = ', 1)[1].split('\n', 1)[0])
-    if SCENES.union({'asn'}) != set(manifest):
+    if SCENES != set(manifest):
         raise ValueError('Missing dashboard assets')
     for entry in manifest.values():
         name = entry['file']
-        if not re.fullmatch(r'assets/[0-9a-f]{16}\.(?:bin|webp)', name):
+        if not re.fullmatch(r'assets/[0-9a-f]{16}\.webp', name):
             raise ValueError('Invalid dashboard asset path')
         data = (site / name).read_bytes()
         if len(data) != entry['size'] or 'sha256-' + digest(data) != entry['integrity']:
             raise ValueError('Invalid dashboard asset: ' + name)
 
 
-def package(site, asn, *, standalone=False):
+def package(site, *, standalone=False):
     assets = site / 'assets'
     assets.mkdir()
     manifest = {}
@@ -67,11 +67,9 @@ def package(site, asn, *, standalone=False):
         (assets / name).write_bytes(data)
         manifest[key] = dict(file='assets/' + name, size=len(data), integrity='sha256-' + digest(data))
 
-    add('asn', asn.read_bytes(), '.bin')
     resources = ROOT / 'desktop/resources'
     for scene in sorted(SCENES):
         add(scene, (resources / scene).read_bytes(), '.webp')
-    (assets / 'NOTICE.txt').write_bytes((ROOT / 'desktop/internal/infra/geo/asn/NOTICE').read_bytes())
     index = site / 'index.html'
     html = index.read_text(encoding='utf8')
     prefix = 'window.yumeboxAssets = ' + json.dumps(manifest, separators=(',', ':')) + '\n      '
@@ -212,9 +210,6 @@ func glVertexAttribPointer(''',
 
 
 def build(target):
-    from geo import prepare_browser_asn
-
-    asn = prepare_browser_asn()
     version = current()
     env = os.environ.copy()
     env['GOFLAGS'] = (env.get('GOFLAGS', '') + ' -tags=yumebox_assets').strip()
@@ -227,4 +222,4 @@ def build(target):
         env['GOFLAGS'] += ' "-modfile=' + mod.as_posix() + '"'
         subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', version['base']],
                        cwd=ROOT / target, env=env, check=True)
-    package(ROOT / target / 'dist/web', asn, standalone=target == 'webpage')
+    package(ROOT / target / 'dist/web', standalone=target == 'webpage')

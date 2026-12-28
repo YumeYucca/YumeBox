@@ -35,7 +35,6 @@ __pycache__/
 /imported/
 /overrides/
 /geo/
-/internal/infra/geo/asn/*.mmdb.gz
 /kernels/
 *.log
 *.db
