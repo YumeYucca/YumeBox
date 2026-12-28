@@ -6,7 +6,7 @@
 	path = Kernel-Builder
 	url = https://github.com/YumeYucca/Kernel-Builder.git
 	branch = Moe
-[submodule "YumeBox-OpenWrt"]
-	path = YumeBox-OpenWrt
-	url = https://github.com/YumeYucca/YumeBox-OpenWrt.git
+[submodule "OpenWrt"]
+	path = Wrt
+	url = https://github.com/YumeYucca/OpenWrt.git
 	branch = main

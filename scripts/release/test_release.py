@@ -80,12 +80,12 @@ class ReleaseTest(unittest.TestCase):
                 sizes['feed.json'] = 1
             catalog = download_catalog(repo, tag, targets, sizes, dict.fromkeys(sizes, 'a' * 64))
             self.assertEqual(catalog['packages']['openwrt'][0]['href'],
-                             f'https://github.com/{repo}-OpenWrt/releases/download/{archive}/{name}')
+                             f'https://github.com/YumeYucca/OpenWrt/releases/download/{archive}/{name}')
             self.assertEqual(catalog['assets']['latest.json']['href'],
                              f'https://github.com/{repo}/releases/download/{tag}/latest.json')
             if 'feed.json' in sizes:
                 self.assertEqual(catalog['assets']['feed.json']['href'],
-                                 f'https://github.com/{repo}-OpenWrt/releases/download/feed-{tag}/feed.json')
+                                 f'https://github.com/YumeYucca/OpenWrt/releases/download/feed-{tag}/feed.json')
         with (patch.dict(os.environ, GITHUB_REPOSITORY=repo), tempfile.TemporaryDirectory() as tmp,
               patch.object(nightly, 'dispatch') as dispatch, patch.object(subprocess, 'run') as upload):
             package = Path(tmp, name)
@@ -212,7 +212,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_build_scopes(self):
         cases = [
-            (['download', 'Download', '.gitmodules', 'Kernel-Builder', 'YumeBox-OpenWrt',
+            (['download', 'Download', '.gitmodules', 'Kernel-Builder', 'Wrt',
               '.github/workflows/components.yml', 'docs/install.md'], 'none', 'none'),
             (['scripts/release/openwrt_feed.py', 'openwrt/tests/feed.py'], 'checks', 'checks'),
             (['scripts/desktop/idroid.py', 'openwrt/tests/router.mjs'], 'desktop-only', 'macos'),

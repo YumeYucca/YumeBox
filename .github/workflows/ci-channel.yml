@@ -162,10 +162,10 @@ jobs:
           python3 scripts/release/assets.py release
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
       - id: publisher
-        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse HEAD:Wrt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         with:
-          repository: YumeYucca/YumeBox-OpenWrt
+          repository: YumeYucca/OpenWrt
           ssh-key: ${{ secrets.OPENWRT_ARCHIVE_DEPLOY_KEY }}
           ref: ${{ steps.publisher.outputs.sha }}
           path: feed

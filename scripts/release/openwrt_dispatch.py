@@ -9,7 +9,7 @@ from time import sleep
 from assets import digest, release_groups
 
 
-FEED_REPO = 'YumeYucca/YumeBox-OpenWrt'
+FEED_REPO = 'YumeYucca/OpenWrt'
 APP_REPO = 'YumeYucca/YumeBox'
 ARCHIVE_TAG = 'nightly'
 

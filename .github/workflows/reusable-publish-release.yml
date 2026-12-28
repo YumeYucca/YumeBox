@@ -73,9 +73,9 @@ jobs:
           if [[ -n "$manifest" ]]; then
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$manifest" > previous.json
           else
-            gh api --paginate 'repos/YumeYucca/YumeBox-OpenWrt/releases?per_page=100' --jq '.[].tag_name' > feed-tags.txt
+            gh api --paginate 'repos/YumeYucca/OpenWrt/releases?per_page=100' --jq '.[].tag_name' > feed-tags.txt
             if grep -Fxq "feed-$previous_tag" feed-tags.txt; then
-              gh release download "feed-$previous_tag" -R YumeYucca/YumeBox-OpenWrt --pattern feed.json --output previous.json
+              gh release download "feed-$previous_tag" -R YumeYucca/OpenWrt --pattern feed.json --output previous.json
             fi
           fi
           if [[ -f previous.json ]]; then
@@ -207,11 +207,11 @@ jobs:
             echo EOF
           } >> "$GITHUB_OUTPUT"
       - id: publisher
-        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse HEAD:Wrt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         if: github.repository == 'YumeYucca/YumeBox'
         with:
-          repository: YumeYucca/YumeBox-OpenWrt
+          repository: YumeYucca/OpenWrt
           ssh-key: ${{ secrets.OPENWRT_ARCHIVE_DEPLOY_KEY }}
           ref: ${{ steps.publisher.outputs.sha }}
           path: feed
@@ -250,7 +250,7 @@ jobs:
           while read -r hash file; do
             url="$base/$file"
             if [[ $GITHUB_REPOSITORY == YumeYucca/YumeBox && $file != latest.json ]]; then
-              url="https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/feed-$TAG/$file"
+              url="https://github.com/YumeYucca/OpenWrt/releases/download/feed-$TAG/$file"
             fi
             curl -fsSL --retry 5 --retry-all-errors "$url" -o "$file"
             echo "$hash  $file" | sha256sum -c -

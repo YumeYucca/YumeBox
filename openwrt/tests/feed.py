@@ -114,7 +114,7 @@ class FeedTest(unittest.TestCase):
                 commits.assert_not_called()
                 public.rename(f'public-{code}')
                 self.assertTrue(all(entry['href'].startswith(
-                    'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/pre-release/')
+                    'https://github.com/YumeYucca/OpenWrt/releases/download/pre-release/')
                     for entry in catalog.get('common', catalog)['assets'].values()))
 
     def test_quick_and_late_full_publish_independently(self):

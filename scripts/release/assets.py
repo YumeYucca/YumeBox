@@ -134,7 +134,7 @@ def download_manifest(repo, tag, targets, sizes):
         location = base
         if repo == 'YumeYucca/YumeBox' and target['platform'] == 'openwrt':
             archive_tag = 'nightly' if tag == NIGHTLY_TAG else tag
-            location = f'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/{archive_tag}'
+            location = f'https://github.com/YumeYucca/OpenWrt/releases/download/{archive_tag}'
         record = dict(name=name, href=f'{location}/{quote(name, safe="")}', size=size,
                       arch=target['arch'], format=target['format'])
         if 'firmware' in target:
@@ -150,7 +150,7 @@ def download_catalog(repo, tag, targets, sizes, hashes):
         for package in packages:
             package['sha256'] = hashes[package['name']]
     base = f'https://github.com/{repo}/releases/download/{quote(tag, safe="")}'
-    feed_base = f'https://github.com/YumeYucca/YumeBox-OpenWrt/releases/download/feed-{tag}'
+    feed_base = f'https://github.com/YumeYucca/OpenWrt/releases/download/feed-{tag}'
     dedicated = repo == 'YumeYucca/YumeBox' and tag != NIGHTLY_TAG and 'feed.json' in hashes
     metadata = {*SIGNATURE_FILES, DOWNLOAD_MANIFEST, 'latest.json'}
     catalog['assets'] = {

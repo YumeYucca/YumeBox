@@ -65,10 +65,10 @@ jobs:
           path: gateway
           fetch-depth: 0
       - id: publisher
-        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse HEAD:Wrt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         with:
-          repository: YumeYucca/YumeBox-OpenWrt
+          repository: YumeYucca/OpenWrt
           ssh-key: ${{ secrets.OPENWRT_FEED_DEPLOY_KEY }}
           ref: ${{ steps.publisher.outputs.sha }}
           path: feed

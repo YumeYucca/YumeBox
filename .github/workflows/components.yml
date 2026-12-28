@@ -4,7 +4,7 @@ on:
     - cron: '0 */4 * * *'
   push:
     branches: [Moe]
-    paths: [Download, Kernel-Builder, YumeBox-OpenWrt, .gitmodules, .github/workflows/components.yml, 'android/kernel/**', android/kernel.properties]
+    paths: [Download, Kernel-Builder, Wrt, .gitmodules, .github/workflows/components.yml, 'android/kernel/**', android/kernel.properties]
   workflow_dispatch:
     inputs:
       component:
@@ -59,7 +59,7 @@ jobs:
         run: |
           git submodule status
           node --test Download/test/downloads.test.mjs
-          python3 -m compileall -q YumeBox-OpenWrt
+          python3 -m compileall -q Wrt
           python3 android/kernel/builder/kernel_builder.py validate-config --env Kernel-Builder/.env --config android/kernel/channels.json --github-output "$RUNNER_TEMP/config"
           python3 openwrt/tests/feed.py
   download:
@@ -84,10 +84,10 @@ jobs:
         with:
           persist-credentials: false
       - id: publisher
-        run: echo "sha=$(git rev-parse HEAD:YumeBox-OpenWrt)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse HEAD:Wrt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         with:
-          repository: YumeYucca/YumeBox-OpenWrt
+          repository: YumeYucca/OpenWrt
           ref: ${{ steps.publisher.outputs.sha }}
           ssh-key: ${{ matrix.publisher == 'archives' && secrets.OPENWRT_ARCHIVE_DEPLOY_KEY || secrets.OPENWRT_FEED_DEPLOY_KEY }}
           path: feed
