@@ -20,7 +20,7 @@ from assets import (ASSETS, DOWNLOAD_MANIFEST, GEO, SIGNATURE_FILES, android_man
 from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
-from yumebot import deliveries, main as notify, send
+from yumebot import main as notify
 from ci.build_scope import build_scope
 
 
@@ -224,8 +224,12 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_files(ci_version('pr', 123, '12345678'))
 
-    @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox', BOT_TOKEN='test', CHAT_ID='test')
+    @patch.dict(os.environ, GITHUB_SERVER_URL='https://github.com', GITHUB_REPOSITORY='YumeYucca/YumeBox',
+                BOT_TOKEN='test', CHAT_ID='test', MESSAGE_THREAD_ID='42')
     def test_delivery(self):
+        def response(result):
+            return io.BytesIO(json.dumps(dict(ok=True, result=result)).encode())
+
         for channel in ('nightly', 'stable'):
             v = ci_version(channel, 123, '12345678', build_date=NIGHTLY_DATE if channel == 'nightly' else '')
             with tempfile.TemporaryDirectory() as tmp:
@@ -242,14 +246,6 @@ class ReleaseTest(unittest.TestCase):
                 self.assertEqual(manifest['channel'], channel)
                 self.assertEqual(manifest['versionName'], v['name'])
                 self.assertEqual(package['downloadUrl'], f'https://github.com/test/YumeBox/releases/download/{tag}/{name}')
-                android = deliveries(folder, v, 'android')
-                self.assertEqual(android, {'Android': {'document': (folder / name).resolve().as_uri()}})
-                with patch('yumebot.urllib.request.urlopen', return_value=io.BytesIO(
-                        b'{"ok":true,"result":{"message_id":1}}')) as post:
-                    receipt = Path(tmp) / 'receipt'
-                    send(android['Android'], receipt)
-                    self.assertTrue(post.call_args.args[0].full_url.endswith('/sendDocument'))
-                    self.assertEqual(receipt.read_text(), 'sent')
                 desktop = [f'YumeBox-{platform}-{arch}-v{stamp}.{ext}'
                            for platform, arch, ext in [('windows', 'amd64', 'exe'),
                                                        ('linux', 'amd64', 'AppImage'),
@@ -258,21 +254,38 @@ class ReleaseTest(unittest.TestCase):
                     work = Path(tmp) / scope
                     publish = work / 'publish'
                     publish.mkdir(parents=True)
-                    expected = []
-                    if scope != 'desktop':
-                        (publish / name).write_bytes(b'fixture')
-                        expected.append({'document': (publish / name).resolve().as_uri()})
-                    if scope != 'android':
-                        for filename in desktop:
-                            (publish / filename).write_bytes(b'fixture')
-                        expected.append({'media': [{'type': 'document', 'media': (publish / f).resolve().as_uri()}
-                                                   for f in desktop]})
+                    wanted = ([name] if scope != 'desktop' else []) + (desktop if scope != 'android' else [])
+                    single = scope == 'android'
+                    ids = [dict(message_id=i + 2) for i in range(len(wanted))]
+                    replies = [response(dict(message_id=1)), response(ids[0] if single else ids)]
                     with (self.subTest(channel=channel, scope=scope), chdir(work),
                           patch.dict(os.environ, YUME_VERSION=json.dumps(v), BUILD_SCOPE=scope, GITHUB_RUN_ID='1'),
-                          patch('yumebot.send') as post, patch('yumebot.time.sleep')):
+                          patch('yumebot.urllib.request.urlopen', side_effect=replies) as post,
+                          patch('yumebot.time.sleep')):
+                        with self.assertRaisesRegex(ValueError, 'Missing'):
+                            notify()
+                        post.assert_not_called()
+                        for filename in wanted:
+                            (publish / filename).write_bytes(b'fixture')
                         notify()
-                        self.assertEqual([call.args[0] for call in post.call_args_list], expected)
-                        wanted = ([name] if scope != 'desktop' else []) + (desktop if scope != 'android' else [])
+                        # Restored receipts suppress both messages on a rerun.
+                        notify()
+                        photo, files = [call.args[0] for call in post.call_args_list]
+                        self.assertTrue(photo.full_url.endswith('/sendPhoto'))
+                        preview = json.loads(photo.data)
+                        self.assertEqual(preview['photo'], (ROOT / 'website/images/brand/project-preview.webp').as_uri())
+                        self.assertEqual(preview['parse_mode'], 'HTML')
+                        caption = preview['caption']
+                        title = 'YumeBox Nightly' if channel == 'nightly' else f"YumeBox {v['name']} ({v['code']})"
+                        self.assertIn(f'<b>{title}</b>', caption)
+                        self.assertEqual('may be unstable' in caption, channel == 'nightly')
+                        self.assertIn(f'href="https://github.com/YumeYucca/YumeBox/releases/tag/{tag}"', caption)
+                        self.assertEqual('includes Geo data' in caption, scope != 'desktop')
+                        self.assertTrue(files.full_url.endswith('/sendDocument' if single else '/sendMediaGroup'))
+                        uris = [(publish / f).resolve().as_uri() for f in wanted]
+                        payload = dict(document=uris[0]) if single else dict(
+                            media=[dict(type='document', media=uri) for uri in uris])
+                        self.assertEqual(json.loads(files.data), dict(chat_id='test', message_thread_id=42, **payload))
                         pattern = subprocess.check_output(
                             [sys.executable, ROOT / 'scripts/release/yumebot.py', '--artifact-pattern'], text=True).strip()
                         self.assertEqual(pattern, wanted[0] if len(wanted) == 1 else '{' + ','.join(wanted) + '}')
