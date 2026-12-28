@@ -156,9 +156,14 @@ jobs:
           skip-decompress: true
           merge-multiple: true
           path: publish
+      - name: Prepare desktop update signing
+        if: fromJSON(env.YUME_VERSION).updatePublicKey && contains(fromJSON('["all","desktop","desktop-only"]'), env.BUILD_SCOPE)
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends python3-cryptography
       - name: Check selected downloads and generate checksums
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ contains(fromJSON('["all","desktop","desktop-only"]'), env.BUILD_SCOPE) && secrets.MYGO_UPDATER_PRIVATE_KEY || '' }}
         run: |
-          python3 scripts/release/assets.py release
+          /usr/bin/python3 scripts/release/assets.py release
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
       - name: Roll selected platforms into the shared Nightly pre-release
         id: publish

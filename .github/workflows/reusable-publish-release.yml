@@ -86,10 +86,11 @@ jobs:
       - name: Prepare repository tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends rpm gnupg apt-utils createrepo-c
+          sudo apt-get install -y --no-install-recommends rpm gnupg apt-utils createrepo-c python3-cryptography
       - name: Sign both RPMs, final checksums and repository indexes
         env:
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: bash scripts/release/sign-linux.sh
       - name: Prepare release notes and download links
         run: |
@@ -196,7 +197,7 @@ jobs:
         id: downloads
         working-directory: publish
         run: |
-          files=(latest.json)
+          files=(latest.json desktop.json)
           if [[ $OPENWRT_FEED == true ]]; then
             files+=(install.sh feed.json key-build.pub public-key.pem Packages.gz Packages.sig
                     openwrt-25.12-aarch64_cortex-a53.adb SNAPSHOT-x86_64.adb)
@@ -249,10 +250,10 @@ jobs:
           base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
           while read -r hash file; do
             url="$base/$file"
-            if [[ $GITHUB_REPOSITORY == YumeYucca/YumeBox && $file != latest.json ]]; then
+            if [[ $GITHUB_REPOSITORY == YumeYucca/YumeBox && $file != latest.json && $file != desktop.json ]]; then
               url="https://github.com/YumeYucca/OpenWrt/releases/download/feed-$TAG/$file"
             fi
             curl -fsSL --retry 5 --retry-all-errors "$url" -o "$file"
             echo "$hash  $file" | sha256sum -c -
           done <<< "$HASHES"
-          printf 'Verified Android update manifest: `%s/latest.json`\n' "$base" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Verified update manifests `%s/latest.json` and `%s/desktop.json`\n' "$base" "$base" >> "$GITHUB_STEP_SUMMARY"

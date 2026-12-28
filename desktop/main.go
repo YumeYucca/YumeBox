@@ -22,10 +22,10 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/appupdate"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/service"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/store"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
@@ -49,15 +49,13 @@ func main() {
 	if service.Dispatch(os.Args[1:]) {
 		return
 	}
-	var info struct {
-		VersionName string
-		VersionCode int
-	}
+	var info appupdate.Build
 	if err := json.Unmarshal(manifest, &info); err != nil {
 		log.Fatal(err)
 	}
-	mygo.App.SetVersion(fmt.Sprintf("%s (%d)", info.VersionName, info.VersionCode))
-	if err := ui.Launch(openStore); err != nil {
+	// MyGo compares the numeric package revision, never the human-readable Nightly label.
+	mygo.App.SetVersion(info.Version)
+	if err := ui.Launch(openStore, info); err != nil {
 		log.Fatal(err)
 	}
 }

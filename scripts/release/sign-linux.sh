@@ -85,7 +85,8 @@ for arch in amd64 arm64; do
     verify "$meta.asc" "$meta"
 done
 # RPM signatures change package bytes. Build the release inventory from the signed files.
-python3 scripts/release/assets.py release
+/usr/bin/python3 scripts/release/assets.py release
+unset MYGO_UPDATER_PRIVATE_KEY
 sign --detach-sign publish/SHA256SUMS
 verify publish/SHA256SUMS.asc publish/SHA256SUMS
 cp "$pub" publish/

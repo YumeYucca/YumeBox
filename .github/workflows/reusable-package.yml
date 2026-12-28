@@ -40,6 +40,7 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           BUILD_DATE: ${{ inputs.build_date }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
         run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT" --date="$BUILD_DATE"
       - name: Check release names, channels and package manager manifests
         run: python3 scripts/release/test_release.py

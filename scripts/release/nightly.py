@@ -12,11 +12,13 @@ from time import sleep
 from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files
 from ci.openwrt_targets import common_target
 from plan import NIGHTLY_NOTES
+from release.desktop_updates import DESKTOP_MANIFEST, update_archives
 from version import resolve
 
 
 MARKER = '<!-- yumebox-nightly '
-POINTERS = ('SHA256SUMS', 'latest.json')
+MANIFESTS = {'android': 'latest.json', 'desktop': DESKTOP_MANIFEST}
+POINTERS = ('SHA256SUMS', *MANIFESTS.values())
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
 OPENWRT_EXTRA = 'openwrt_extra'
 PLATFORMS = ('android', 'desktop', 'pages', OPENWRT_EXTRA)
@@ -166,8 +168,9 @@ def grouped_files(targets):
         else:
             group = 'pages'
         groups.setdefault(group, []).append(name)
-    if 'android' in groups:
-        groups['android'].append('latest.json')
+    for group, name in MANIFESTS.items():
+        if group in groups:
+            groups[group].append(name)
     return groups
 
 
@@ -198,9 +201,16 @@ def complete(builds):
         if group == OPENWRT_EXTRA and group not in builds:
             continue  # A first push can publish before the first full OpenWrt run.
         files = builds.get(group, {}).get('files', {})
-        if any(name != 'latest.json' and not PACKAGE.fullmatch(name) for name in files):
+        if any(name not in MANIFESTS.values() and not PACKAGE.fullmatch(name) for name in files):
             return False
-        if {asset_shape(name, '-v' + version['name']) for name in files} != set(names):
+        shapes = {asset_shape(name, '-v' + version['name']) for name in files}
+        if group == 'desktop':
+            # A retained group may predate desktop updates or lack a signing key.
+            if DESKTOP_MANIFEST not in files:
+                names.remove(DESKTOP_MANIFEST)
+            elif shapes - set(names):
+                names.extend(update_archives(version))
+        if shapes != set(names):
             return False
     return True
 
@@ -218,7 +228,7 @@ def catalog_targets(builds):
             # Records published before download metadata keep their original URLs.
             if legacy is None:
                 legacy = legacy_targets()
-            downloads.update((name, legacy[asset_shape(name)]) for name in build['files'] if name != 'latest.json')
+            downloads.update((name, legacy[asset_shape(name)]) for name in build['files'] if name not in POINTERS)
     return downloads
 
 
@@ -229,6 +239,8 @@ def select(builds, version, scope, commit, hashes, *, openwrt_full):
     for group, names in grouped_files(targets).items():
         if version['code'] <= builds.get(group, {}).get('code', 0):
             continue
+        if group == 'desktop' and version.get('updatePublicKey'):
+            names.extend(update_archives(version))
         selected[group] = dict(code=version['code'], sha=commit, run=os.environ['GITHUB_RUN_ID'],
                                files={name: hashes[name] for name in names},
                                downloads={name: targets[name] for name in names if name in targets})
@@ -242,16 +254,16 @@ def notes(builds):
 
 def stage(folder, release_id, changed, expected, sums):
     packages = {name: sha for build in changed.values() for name, sha in build['files'].items()
-                if name != 'latest.json'}
+                if name not in POINTERS}
     if packages:
         upload([folder / name for name in packages])
         verify(assets(release_id), packages)
-    # Stage both fixed names only after the versioned packages are downloadable.
-    pointers = POINTERS if 'android' in changed else ('SHA256SUMS',)
+    # Switch only the manifests whose packages have just been verified.
+    pointers = ['SHA256SUMS', *(name for group, name in MANIFESTS.items() if group in changed)]
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         (Path(tmp) / 'SHA256SUMS.next').write_bytes(sums)
-        if 'android' in changed:
-            (Path(tmp) / 'latest.json.next').hardlink_to(folder / 'latest.json')
+        for name in pointers[1:]:
+            (Path(tmp) / (name + '.next')).hardlink_to(folder / name)
         upload([Path(tmp) / (name + '.next') for name in pointers])
     staged = assets(release_id)
     verify(staged, {name + '.next': expected[name] for name in pointers})
@@ -302,8 +314,7 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     missing = (original.keys() - before.keys()) & expected.keys()
     if changed:
         missing.discard('SHA256SUMS')
-        if 'android' in changed:
-            missing.discard('latest.json')
+        missing.difference_update(name for group, name in MANIFESTS.items() if group in changed)
     if missing:
         if 'SHA256SUMS' in missing:
             (folder / 'SHA256SUMS').write_bytes(old_sums)
@@ -317,7 +328,7 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     # Recover notifications on a failed job retry, never on a later run of the same commit.
     notify = {group for group, build in builds.items() if group in ('android', 'desktop')
               and build['run'] == os.environ['GITHUB_RUN_ID']
-              and all(hashes.get(n) == sha for n, sha in build['files'].items() if n != 'latest.json')}
+              and all(hashes.get(n) == sha for n, sha in build['files'].items() if n not in POINTERS)}
     return 'all' if len(notify) == 2 else next(iter(notify), '')
 
 
@@ -349,13 +360,15 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
             raise
     if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
         api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=newest['sha'], force=True)
-    if 'latest.json' in expected:
-        url = f'https://github.com/{repo}/releases/download/{NIGHTLY_TAG}/latest.json'
+    for group, name in MANIFESTS.items():
+        if name not in expected:
+            continue
+        url = f'https://github.com/{repo}/releases/download/{NIGHTLY_TAG}/{name}'
         data = subprocess.check_output(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', url])
-        if hashlib.sha256(data).hexdigest() != expected['latest.json']:
-            raise ValueError('Published Android manifest differs from the verified asset')
+        if hashlib.sha256(data).hexdigest() != expected[name]:
+            raise ValueError(f'Published {group} manifest differs from the verified asset')
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as summary:
-            print(f'Verified Android update manifest: `{url}`', file=summary)
+            print(f'Verified {group} update manifest: `{url}`', file=summary)
     published = assets(release_id)
     reconcile(published, expected, keep=keep)
     if website_catalog is not None:

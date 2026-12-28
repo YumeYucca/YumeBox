@@ -15,6 +15,8 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
+//go:build !js
+
 package ui
 
 import (
@@ -23,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/appupdate"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 	"github.com/YumeYucca/YumeBox/desktop/resources"
@@ -32,7 +35,7 @@ import (
 )
 
 // Launch binds the application lifecycle to the MyGo event loop.
-func Launch(openStore func() (ports.Store, error)) error {
+func Launch(openStore func() (ports.Store, error), build appupdate.Build) error {
 	app := mygo.App
 	app.SetName("YumeBox")
 	if !app.RequestSingleInstanceLock() {
@@ -48,6 +51,7 @@ func Launch(openStore func() (ports.Store, error)) error {
 		return err
 	}
 	defer a.close()
+	a.versionLabel = build.Label()
 	if err := ui.RegisterFont(resources.OPPOSans, model.DefaultFont); err != nil {
 		log.Printf("register %s: %v", model.DefaultFont, err)
 	}
@@ -127,6 +131,7 @@ func Launch(openStore func() (ports.Store, error)) error {
 		}
 		followWindowButtons(a.invalidate)
 		ready = true
+		a.startUpdates(build)
 		a.showWindow = show
 		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {

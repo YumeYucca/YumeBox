@@ -81,6 +81,12 @@ def main():
         number = int(git('rev-list', '--count', 'HEAD'))
     version = (ci_version(args.channel, number, args.hash, build_date=args.date) if args.ci
                else resolve(number, args.branch, args.hash))
+    if (args.ci and args.channel in ('stable', 'nightly') and
+            os.getenv('GITHUB_REPOSITORY') == 'YumeYucca/YumeBox'):
+        version['desktopUpdates'] = True
+        key = os.getenv('MYGO_UPDATER_PUBLIC_KEY', '').strip()
+        if key:
+            version['updatePublicKey'] = key
     if args.tag is not None and args.tag != 'v' + version['name']:
         parser.error('Expected tag v' + version['name'])
     value = json.dumps(version, separators=(',', ':'))

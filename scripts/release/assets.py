@@ -13,6 +13,8 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.openwrt_targets import bundle, feed_files, targets
 from geo import ASSETS
+from release.ci_release_notes import changelog_notes, commit_notes
+from release.desktop_updates import DESKTOP_MANIFEST, desktop_manifest, update_archives
 from version import artifact_name
 
 
@@ -155,7 +157,8 @@ def download_catalog(repo, tag, targets, sizes, hashes):
     base = f'https://github.com/{repo}/releases/download/{quote(tag, safe="")}'
     feed_base = f'https://github.com/YumeYucca/OpenWrt/releases/download/feed-{tag}'
     dedicated = repo == 'YumeYucca/YumeBox' and tag != NIGHTLY_TAG and 'feed.json' in hashes
-    metadata = {*SIGNATURE_FILES, DOWNLOAD_MANIFEST, 'latest.json'}
+    metadata = {*SIGNATURE_FILES, DOWNLOAD_MANIFEST, 'latest.json', DESKTOP_MANIFEST}
+    metadata.update(name for name in hashes if name.startswith(('YumeBox-windows-', 'YumeBox-macos-')))
     catalog['assets'] = {
         name: dict(href=f'{feed_base if dedicated and name not in metadata else base}/{quote(name, safe="")}',
                    size=sizes[name], sha256=hashes[name])
@@ -175,6 +178,10 @@ def release_groups(version, scope='all', *, openwrt_full=True):
         packages.setdefault(platform, []).append(name)
     if 'Android' in packages:
         packages['Android updates'] = ['latest.json']
+    if 'Windows' in packages:
+        packages['Desktop updates'] = [DESKTOP_MANIFEST]
+        if version.get('updatePublicKey'):
+            packages['Desktop updates'].extend(update_archives(version))
     if version.get('channel', 'stable') == 'stable':
         packages['Download manifest'] = [DOWNLOAD_MANIFEST]
         if os.environ.get('OPENWRT_FEED') == 'true':
@@ -271,13 +278,15 @@ def main():
     if args.target == 'release':
         scope = os.environ.get('BUILD_SCOPE', 'all')
         names = release_files(version, scope, openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true')
-        if 'latest.json' in names:
-            from ci_release_notes import changelog_notes, commit_notes
-            commit = os.environ['GITHUB_SHA']
+        if 'latest.json' in names or DESKTOP_MANIFEST in names:
+            commit, repo = os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY']
             notes = changelog_notes(Path('CHANGELOG.md')) if version['channel'] == 'stable' else ''
-            manifest = android_manifest(publish, version, scope, os.environ['GITHUB_REPOSITORY'],
-                                        commit, notes or commit_notes(commit))
-            _write_manifest(publish / 'latest.json', manifest)
+            notes = notes or commit_notes(commit)
+            if 'latest.json' in names:
+                _write_manifest(publish / 'latest.json', android_manifest(publish, version, scope, repo, commit, notes))
+            if DESKTOP_MANIFEST in names:
+                manifest = desktop_manifest(publish, version, repo, release_tag(version), commit, notes)
+                _write_manifest(publish / DESKTOP_MANIFEST, manifest)
         if DOWNLOAD_MANIFEST in names:
             downloads = download_targets(version, scope)
             sizes = {name: (publish / name).stat().st_size for name in downloads}

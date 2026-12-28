@@ -122,6 +122,8 @@ type Settings struct {
 	Tray              bool
 	OpenAtLogin       bool
 	SilentStart       bool
+	AutoCheckUpdate   bool
+	UpdateChannel     string
 	AutoStart         bool
 	Schema            int
 	Notify, Restart   bool
@@ -153,6 +155,7 @@ func Defaults() Settings {
 		FontSize:          DefaultFontSize,
 		Tray:              true,
 		AutoStart:         true,
+		AutoCheckUpdate:   true,
 		SidebarWidth:      DefaultSidebarWidth,
 	}
 }

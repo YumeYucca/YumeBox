@@ -154,10 +154,27 @@ func (d *Dashboard) dashboardFeedback(pal *palette, a *workspace) {
 			message, label, dot = stale.Get(), "关闭", pal.attention
 			dismiss = func() { stale.Set("") }
 		}
-		if message == "" {
+		var update string
+		if message == "" && a != nil && a.updateAvailable != nil {
+			update = a.updateAvailable.Get()
+		}
+		if message == "" && update == "" {
 			return
 		}
 		ui.Row().Style(style.Position(style.Absolute), style.Bottom(pageInset), style.Left(pageInset), style.Right(pageInset), style.Justify(style.Center), style.ZIndex(2)).Children(func() {
+			if update != "" {
+				floating(ui.Row().Style(style.Align(style.Center), style.Padding(4, 8), style.Gap(8), style.Radius(16)), pal).Children(func() {
+					ui.Text(a.tr("发现新版本") + " · " + update).Style(style.FontSize(fontPx(13)), style.TextColor(pal.text))
+					actionBtn("view-update", a.tr("查看更新"), pal).OnClick(func() {
+						a.updateAvailable.Set("")
+						a.openSettings("about")
+					})
+					roundButton(pal, "dismiss-update", a.tr("关闭")).Children(func() {
+						ui.Icon(closeIcon).Style(style.Width(12), style.Height(12))
+					}).OnClick(func() { a.updateAvailable.Set("") })
+				})
+				return
+			}
 			feedbackBubble(pal, message, dot, d.Tr(label), dismiss)
 		})
 	})

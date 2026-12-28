@@ -444,6 +444,11 @@ def app_config():
     config = json.loads((ROOT / 'mygo.json').read_text(encoding='utf8'))
     version = current()
     config.update(version=version['base'], versionName=version['name'], versionCode=version['code'])
+    if version.get('desktopUpdates'):
+        config['updateChannel'] = version['channel']
+        if key := version.get('updatePublicKey'):
+            # Windows and macOS are signed after mygo build. Sign the final payloads at publication.
+            config['updates'] = dict(publicKey=key, github='YumeYucca/YumeBox', deltas=0)
     return config
 
 

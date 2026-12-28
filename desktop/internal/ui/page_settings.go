@@ -313,7 +313,10 @@ const projectURL = "https://github.com/YumeYucca/YumeBox"
 
 func (a *workspace) settingsAboutPage(pal *palette) {
 	name := mygo.App.Name()
-	version := mygo.App.Version()
+	version := a.versionLabel
+	if version == "" {
+		version = mygo.App.Version()
+	}
 	ui.Column().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
 		ui.Image(icon).Fit(ui.Contain).Style(s.Width(84), s.Height(84), s.NoShrink(true))
 		ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
@@ -321,6 +324,9 @@ func (a *workspace) settingsAboutPage(pal *palette) {
 			ui.Text(a.tr("版本")+" "+version).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center))
 		})
 	})
+	if a.updateSettings != nil {
+		a.updateSettings(pal)
+	}
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("内核"), "", func() {
 			ui.Text(func() string {

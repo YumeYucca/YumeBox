@@ -107,6 +107,9 @@ type workspace struct {
 	controllerGen        uint64
 	scrolls              pageScrolls
 	settings             settingsWindowState
+	versionLabel         string
+	updateSettings       func(*palette)
+	updateAvailable      *Signal[string]
 	workers              sync.WaitGroup
 	polling              bool
 	failures             int

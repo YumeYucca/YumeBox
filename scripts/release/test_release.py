@@ -1,4 +1,5 @@
 """Exercise the release and updater contracts without credentials or platform builds."""
+import base64
 from contextlib import chdir
 import hashlib
 import io
@@ -9,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -19,6 +21,7 @@ import openwrt_dispatch
 from assets import (ASSETS, DOWNLOAD_MANIFEST, GEO, SIGNATURE_FILES, android_manifest, apk_name,
                     checksums, digest, download_catalog, download_targets, release_files,
                     release_tag, verification_files, verify_apk)
+from release.desktop_updates import DESKTOP_MANIFEST, Ed25519PrivateKey, desktop_manifest, update_archives
 from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
@@ -153,7 +156,7 @@ class ReleaseTest(unittest.TestCase):
                   patch.object(openwrt_dispatch, 'dispatch') as dispatch,
                   patch.object(openwrt_dispatch, 'remote_assets') as remote):
                 preview = report(version)
-                self.assertIn(f'`YumeYucca/YumeBox` · `v{version["name"]}` · 92 assets', preview)
+                self.assertIn(f'`YumeYucca/YumeBox` · `v{version["name"]}` · 93 assets', preview)
                 self.assertEqual(f'`YumeYucca/OpenWrt` · `feed-v{version["name"]}` · 126' in preview, enabled == 'true')
                 folder = Path('publish')
                 folder.mkdir()
@@ -172,7 +175,7 @@ class ReleaseTest(unittest.TestCase):
                     dispatch.assert_not_called()
 
     def test_public_inventory(self):
-        for feed, total in [('false', 92), ('true', 218)]:
+        for feed, total in [('false', 93), ('true', 219)]:
             with self.subTest(feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
                 v = ci_version('stable', 123)
                 names = release_files(v)
@@ -198,7 +201,7 @@ class ReleaseTest(unittest.TestCase):
                     directory = Path(tmp) / 'publish'
                     directory.mkdir()
                     for name in names:
-                        if name not in ('latest.json', DOWNLOAD_MANIFEST):
+                        if name not in ('latest.json', DESKTOP_MANIFEST, DOWNLOAD_MANIFEST):
                             (directory / name).write_bytes(name.encode())
                     (directory.parent / 'CHANGELOG.md').write_text('- Stable changes\n', encoding='utf8')
                     env = dict(os.environ, YUME_VERSION=json.dumps(v), GITHUB_REPOSITORY='test/YumeBox',
@@ -208,6 +211,9 @@ class ReleaseTest(unittest.TestCase):
                     sums = directory / 'SHA256SUMS'
                     manifest_path = directory / DOWNLOAD_MANIFEST
                     manifest = json.loads(manifest_path.read_text(encoding='utf8'))
+                    desktop = json.loads((directory / DESKTOP_MANIFEST).read_text(encoding='utf8'))
+                    self.assertEqual(desktop['notes'], '- Stable changes')
+                    self.assertEqual(desktop['versionCode'], v['code'])
                     records = {record['name']: record['size'] for group in manifest['packages'].values()
                                for record in group}
                     self.assertEqual(records, {name: len(name.encode()) for name in names
@@ -308,10 +314,60 @@ class ReleaseTest(unittest.TestCase):
                 self.assertEqual(classify(paths), push)
                 self.assertEqual(classify(paths, pr=True), pr)
 
+    @unittest.skipUnless(Ed25519PrivateKey, 'python3-cryptography not installed')
+    def test_signed_desktop_archives(self):
+        key = Ed25519PrivateKey.generate()
+        public = key.public_key().public_bytes_raw()
+        private = base64.b64encode(key.private_bytes_raw() + public).decode()
+        sha = '1' * 40
+        version = ci_version('nightly', 42, sha, build_date=NIGHTLY_DATE)
+        version['updatePublicKey'] = base64.b64encode(public).decode()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, MYGO_UPDATER_PRIVATE_KEY=private,
+                                                               GITHUB_RUN_ID='42'):
+            folder = Path(tmp)
+            for name in release_files(version):
+                if name in update_archives(version) or name == DESKTOP_MANIFEST:
+                    continue
+                if name.endswith('.zip') and not name.startswith('YumeBox-web-'):
+                    with zipfile.ZipFile(folder / name, 'w') as z:
+                        if 'windows' in name:
+                            z.writestr('YumeBox.exe', b'signed')
+                            z.writestr('portable.txt', b'portable')
+                        else:
+                            exe = zipfile.ZipInfo('YumeBox.app/Contents/MacOS/YumeBox')
+                            exe.external_attr = 0o100755 << 16
+                            z.writestr(exe, b'signed')
+                else:
+                    (folder / name).write_bytes(b'fixture')
+            manifest = desktop_manifest(folder, version, 'owner/repo', 'pre-release', sha, 'notes')
+            self.assertEqual(len(manifest['archives']), 6)
+            for target, archive in manifest['archives'].items():
+                path = folder / archive['url'].split('/')[-1]
+                self.assertEqual(archive['size'], path.stat().st_size)
+                statement = ('mygo-update-file-2\napp com.github.yumeyucca.yumebox\nkind archive\n'
+                             f"target {target}\nversion {version['base']}.{version['code']}\nfrom \nsha256 {digest(path)}\n")
+                key.public_key().verify(base64.b64decode(archive['signature2']), statement.encode())
+                if not target.startswith('linux'):
+                    with tarfile.open(path) as files:
+                        exe, = files.getmembers()
+                        self.assertEqual(files.extractfile(exe).read(), b'signed')
+                        if target.startswith('darwin'):
+                            self.assertEqual(exe.mode, 0o755)
+            (folder / DESKTOP_MANIFEST).write_text(json.dumps(manifest))
+            hashes = {p.name: digest(p) for p in folder.iterdir()}
+            builds = nightly.select({}, version, 'all', sha, hashes, openwrt_full=True)
+            self.assertTrue(nightly.complete(builds))
+            self.assertFalse(set(update_archives(version)) & nightly.catalog_targets(builds).keys())
+            self.assertEqual(set(builds['desktop']['files']) - builds['desktop']['downloads'].keys(),
+                             {DESKTOP_MANIFEST, *update_archives(version)})
+            with patch.dict(os.environ, MYGO_UPDATER_PRIVATE_KEY=base64.b64encode(bytes(64)).decode()):
+                with self.assertRaisesRegex(ValueError, 'keys do not match'):
+                    desktop_manifest(folder, version, 'owner/repo', 'pre-release', sha, 'notes')
+
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
         v = ci_version('nightly', 123, sha, build_date=NIGHTLY_DATE)
-        for scope, total in [('android', 3), ('desktop-only', 19), ('desktop', 87), ('pages', 69), ('all', 89)]:
+        for scope, total in [('android', 3), ('desktop-only', 20), ('desktop', 88), ('pages', 69), ('all', 90)]:
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
@@ -325,9 +381,10 @@ class ReleaseTest(unittest.TestCase):
                 notes = report(v, scope=scope, links=True)
                 self.assertEqual(notes, EXPECTED_NIGHTLY_NOTES + '\n')
                 self.assertEqual('latest.json' in names, scope in ('android', 'all'))
+                self.assertEqual(DESKTOP_MANIFEST in names, scope in ('desktop', 'desktop-only', 'all'))
                 self.assertNotIn(DOWNLOAD_MANIFEST, names)
                 for name in names:
-                    if name != 'latest.json':
+                    if name not in nightly.POINTERS:
                         (folder / name).write_bytes(b'fixture')
                 env = dict(os.environ, YUME_VERSION=json.dumps(v), GITHUB_REPOSITORY='test/YumeBox',
                            GITHUB_SHA=sha, BUILD_SCOPE=scope, OPENWRT_FEED='true')
@@ -426,7 +483,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.enterContext(patch.object(nightly, 'api', self.api))
         self.enterContext(patch.object(nightly, 'upload', self.upload))
         self.enterContext(patch.object(nightly, 'assets', self.assets))
-        self.enterContext(patch.object(subprocess, 'check_output', lambda args: self.files['latest.json']))
+        self.enterContext(patch.object(subprocess, 'check_output', lambda args: self.files[args[-1].split('/')[-1]]))
 
     def assets(self, release_id):
         return {name: dict(id=name, size=len(data), digest='sha256:' + hashlib.sha256(data).hexdigest())
@@ -465,11 +522,14 @@ class RollingNightlyTest(unittest.TestCase):
             folder = Path(tmp)
             names = release_files(v, scope, openwrt_full=openwrt_full)
             for name in names:
-                if name != 'latest.json':
+                if name not in nightly.POINTERS:
                     (folder / name).write_bytes(name.encode())
             if 'latest.json' in names:
                 manifest = android_manifest(folder, v, scope, 'owner/repo', commit, '')
                 (folder / 'latest.json').write_text(json.dumps(manifest))
+            if DESKTOP_MANIFEST in names:
+                manifest = desktop_manifest(folder, v, 'owner/repo', release_tag(v), commit, f'- {commit}')
+                (folder / DESKTOP_MANIFEST).write_text(json.dumps(manifest))
             checksums(folder, names, folder / 'SHA256SUMS')
             notify = nightly.publish(folder, v, scope, commit, 'owner/repo', openwrt_full=openwrt_full,
                                      website_catalog=website_catalog)
@@ -555,7 +615,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertFalse(nightly.ready_for_increment())
         self.assertEqual(self.roll(2, 'all'), 'all')
         self.assertTrue(nightly.ready_for_increment())
-        self.assertEqual(len(self.files), 89)
+        self.assertEqual(len(self.files), 90)
         del self.files['latest.json'], self.files['SHA256SUMS']
         del self.files[next(n for n in self.files if n.endswith('.apk'))]
         self.assertEqual(self.roll(3, 'all'), 'all')
@@ -575,8 +635,9 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 90)
+        self.assertEqual(len(self.files), 91)
         self.assertEqual(self.files['latest.json'], android)
+        self.assertEqual(json.loads(self.files[DESKTOP_MANIFEST])['versionCode'], resolve()['code'] + 3 * 15)
         self.assertIn(f'-{nightly_stamp(16)}.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
         self.assertIn(f'-{nightly_stamp(15)}.exe', next(n for n in self.files if n.endswith('.exe')))
         builds = nightly.managed_builds(self.release)
@@ -676,7 +737,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(manifest['assets'], {
             name: dict(href=f'https://github.com/owner/repo/releases/download/pre-release/{name}',
                        size=len(self.files[name]), sha256=hashlib.sha256(self.files[name]).hexdigest())
-            for name in ('latest.json', 'SHA256SUMS')
+            for name in ('latest.json', DESKTOP_MANIFEST, 'SHA256SUMS')
         })
 
     def test_quick_builds_keep_long_tail_and_late_full_build_fills_it(self):
@@ -715,7 +776,7 @@ class RollingNightlyTest(unittest.TestCase):
     def test_previous_downloads_retire_only_after_catalog_verification(self):
         self.roll(1, 'all')
         builds = nightly.managed_builds(self.release)
-        old = (builds['desktop']['files'].keys() | builds['pages']['files'].keys()
+        old = (builds['desktop']['downloads'].keys() | builds['pages']['files'].keys()
                | builds[nightly.OPENWRT_EXTRA]['files'].keys())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'catalog.json'

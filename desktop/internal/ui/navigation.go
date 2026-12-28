@@ -46,7 +46,7 @@ var settingsPages = []settingsPage{
 	{"controller", "控制器", "controller remote Mihomo 控制器 远程 外部", lucide.ServerCog()},
 	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
 	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush()},
-	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
+	{"about", "关于", "about version license update nightly 关于 版本 许可 更新 日志", lucide.Info()},
 }
 
 type tabLayout = dashboard.TabLayout
