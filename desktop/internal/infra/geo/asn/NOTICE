@@ -1,3 +1,0 @@
-This product includes GeoLite2 data created by MaxMind, available from
-https://www.maxmind.com/. The Web and OpenWrt builds use the same verified
-GeoLite2-ASN.mmdb as Desktop, compressed by scripts/geo.py.

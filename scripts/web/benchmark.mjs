@@ -56,7 +56,7 @@ function fixture() {
   let stats = sample()
   window.fetch = async (url, init) => {
     const target = new URL(url, location.href)
-    if (target.hostname === 'api64.ipify.org') return new Response('8.8.8.8')
+    if (target.hostname === 'api.ip.sb') return new Response('{"ip":"8.8.8.8","asn":15169,"asn_organization":"Google LLC"}')
     let path
     if (target.origin === location.origin) {
       if (init?.method !== 'POST') return original(url, init)

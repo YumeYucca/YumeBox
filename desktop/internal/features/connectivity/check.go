@@ -19,6 +19,7 @@ package connectivity
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -105,35 +106,55 @@ func sampleDelays(ctx context.Context, warmups int, probe func() int, report fun
 	}
 }
 
-func ExitAddress(ctx context.Context, port int) string {
+func Exit(ctx context.Context, port int) (address, operator string) {
 	client := localClient(port)
 	defer client.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api64.ipify.org", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.ip.sb/geoip", nil)
 	if err != nil {
-		return ""
+		return "", ""
 	}
+	// ip.sb sits behind a shared cache; a unique query keeps the observed exit current.
+	req.URL.RawQuery = "_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	if runtime.GOOS == "js" {
-		// Fetch can otherwise reuse an address cached before a route change.
 		// A Cache-Control header would require a cross-origin preflight.
-		req.URL.RawQuery = "_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
 		req.Header.Set("js.fetch:redirect", "error")
 		req.Header.Set("js.fetch:credentials", "omit")
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return ""
+		return "", ""
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, 64))
-	if err != nil || len(body) == 64 {
-		return ""
+	body, err := io.ReadAll(io.LimitReader(res.Body, 4096))
+	if err != nil || len(body) == 4096 {
+		return "", ""
 	}
-	ip, err := netip.ParseAddr(strings.TrimSpace(string(body)))
+	return parseExit(body)
+}
+
+func parseExit(body []byte) (address, operator string) {
+	var record struct {
+		IP   string `json:"ip"`
+		ASN  uint32 `json:"asn"`
+		Name string `json:"asn_organization"`
+	}
+	if json.Unmarshal(body, &record) != nil {
+		return "", ""
+	}
+	ip, err := netip.ParseAddr(strings.TrimSpace(record.IP))
 	if err != nil || ip.Zone() != "" {
-		return ""
+		return "", ""
 	}
-	return ip.String()
+	name := strings.TrimSpace(record.Name)
+	switch {
+	case record.ASN == 0:
+		return ip.String(), name
+	case name == "":
+		return ip.String(), "AS" + strconv.FormatUint(uint64(record.ASN), 10)
+	default:
+		return ip.String(), "AS" + strconv.FormatUint(uint64(record.ASN), 10) + " · " + name
+	}
 }

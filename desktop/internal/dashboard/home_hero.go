@@ -281,7 +281,7 @@ func (a *Home) heroNetwork(pal *Palette, metaRow s.Attr, route ui.Reader[Route])
 			}
 			h := a.LastChecks.Get()
 			label := h.Operator
-			if h.ExitPending || h.OperatorPending {
+			if h.ExitPending {
 				label = "···"
 			} else if label == "" {
 				label = a.Tr("未知运营商")

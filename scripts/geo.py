@@ -1,5 +1,4 @@
 """Fetch and verify the same Geo data used by the Android asset pipeline."""
-import gzip
 import hashlib
 import lzma
 from concurrent.futures import ThreadPoolExecutor
@@ -39,19 +38,6 @@ def ensure(dest=None):
     with ThreadPoolExecutor(max_workers=len(ASSETS)) as tasks:
         list(tasks.map(lambda name: fetch(dest, name, ASSETS[name]), ASSETS))
     return dest
-
-
-def prepare_browser_asn():
-    name = 'GeoLite2-ASN.mmdb'
-    source = ROOT / 'build/geo'
-    source.mkdir(parents=True, exist_ok=True)
-    fetch(source, name, ASSETS[name])
-    target = ROOT / 'desktop/internal/infra/geo/asn' / (name + '.gz')
-    with tempfile.TemporaryDirectory(prefix='.asn-', dir=target.parent) as work:
-        part = Path(work) / name
-        part.write_bytes(gzip.compress((source / name).read_bytes(), compresslevel=6, mtime=0))
-        os.replace(part, target)
-    return target
 
 
 def compress_android(output):
