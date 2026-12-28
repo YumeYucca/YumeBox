@@ -11,6 +11,7 @@ from assets import (check_files, digest, download_catalog, download_targets, rel
 from version import current
 
 
+CODE_SIGNING_POLICY = '[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)'
 NIGHTLY_NOTES = (
     '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
     '## Description\n'
@@ -18,6 +19,7 @@ NIGHTLY_NOTES = (
     '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
     'automatically recommends the right installer for your device.**'
     '\n\n_Nightly builds may be unstable. Use with caution._'
+    f'\n\n{CODE_SIGNING_POLICY}'
 )
 
 
@@ -38,6 +40,7 @@ def stable_download_links(tag):
         f'[最新稳定版]({site}/download?channel=stable) · [文档]({site}/introduction)', '',
         f'For {tag}, expand Assets at the bottom of this release. '
         f'[Latest stable]({site}/en/download?channel=stable) · [Documentation]({site}/en/introduction)',
+        '', CODE_SIGNING_POLICY,
     ]
 
 

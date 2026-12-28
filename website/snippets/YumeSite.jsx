@@ -1,6 +1,7 @@
 /* Adapted from egoist/kero (MIT), Copyright (c) 2026 EGOIST. See website/LICENSE.kero. */
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { HomeSearch } from "/snippets/HomeSearch.jsx";
+import { CodeSigningPolicyLink } from "/snippets/CodeSigningPolicyLink.jsx";
 
 export const YumeSite = ({ locale, download = false, downloadQuery = "", footerBanner, children }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
@@ -153,6 +154,7 @@ export const YumeSite = ({ locale, download = false, downloadQuery = "", footerB
         <div>
           <h2>{labels.resources}</h2>
           <a href={repo + "/blob/Moe/CONTRIBUTING.md"}>{labels.contribute}</a>
+          <CodeSigningPolicyLink locale={locale} />
           <a href={repo + "/issues"}>{labels.issues}</a>
         </div>
         <div>

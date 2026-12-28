@@ -7,7 +7,7 @@
 
 [![В каталоге Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Установка и обновление](https://yumebox.yumeyuka.moe/ru/guide/install) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt)
+**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Установка и обновление](https://yumebox.yumeyuka.moe/ru/guide/install) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt) · [Политика подписи кода](../CODE_SIGNING.md "Code signing policy")
 
 [English](../README.md) · [简体中文](README_ZH.md) · [日本語](README_JA.md) · **Русский**
 

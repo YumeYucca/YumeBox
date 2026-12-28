@@ -36,6 +36,7 @@ EXPECTED_NIGHTLY_NOTES = (
     '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
     'automatically recommends the right installer for your device.**'
     '\n\n_Nightly builds may be unstable. Use with caution._'
+    '\n\n[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)'
 )
 NIGHTLY_DATE = '261227'
 
@@ -189,6 +190,7 @@ class ReleaseTest(unittest.TestCase):
                 self.assertIn(f'For {release_tag(v)}, expand Assets', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/introduction)', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/en/introduction)', notes)
+                self.assertIn('[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)', notes)
                 for name in names + SIGNATURE_FILES:
                     self.assertIn(f'\n{name}\n', preview)
                     if name.startswith('YumeBox-'):

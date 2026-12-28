@@ -7,7 +7,7 @@
 
 [![已收录于 Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[下载](https://yumebox.yumeyuka.moe/download)** · [安装和更新](https://yumebox.yumeyuka.moe/guide/install) · [更新日志](https://yumebox.yumeyuka.moe/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/guide/install#openwrt)
+**[下载](https://yumebox.yumeyuka.moe/download)** · [安装和更新](https://yumebox.yumeyuka.moe/guide/install) · [更新日志](https://yumebox.yumeyuka.moe/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/guide/install#openwrt) · [代码签名政策](../CODE_SIGNING.md "Code signing policy")
 
 [English](../README.md) · **简体中文** · [日本語](README_JA.md) · [Русский](README_RU.md)
 

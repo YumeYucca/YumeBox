@@ -2,6 +2,7 @@
 import { YumeSite } from "/snippets/YumeSite.jsx";
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { DownloadTables } from "/snippets/DownloadTables.jsx";
+import { CodeSigningPolicyLink } from "/snippets/CodeSigningPolicyLink.jsx";
 
 export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const [os, setOS] = useState("");
@@ -105,7 +106,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const catalog = catalogs[channel];
   if (tables) {
     return <>
-      <p><a href={releases}>GitHub Releases</a></p>
+      <p><a href={releases}>GitHub Releases</a> · <CodeSigningPolicyLink locale={locale} /></p>
       {channels.filter(name => catalogs[name] === null).map(releaseLink)}
       <DownloadTables copy={copy} platforms={platforms} channels={channels} catalogs={catalogs}
         downloadHref={downloadHref} openwrtGuide={openwrtGuide}>{children}</DownloadTables>
