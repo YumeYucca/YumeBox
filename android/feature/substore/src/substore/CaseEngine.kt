@@ -34,7 +34,7 @@ class CaseEngine(
     backendPort: Int,
     frontendPort: Int,
     allowLan: Boolean,
-    private val onTerminated: (CaseEngine) -> Unit = {},
+    private val onTerminated: (CaseEngine, Exception?) -> Unit,
 ) : Closeable {
     val host = if (allowLan) "0.0.0.0" else "127.0.0.1"
 
@@ -87,18 +87,14 @@ class CaseEngine(
             runtime.allowEval(true)
             runtime.getExecutor(argv2EnvScript).executeVoid()
         } catch (error: Exception) {
-            Timber.e(error, "CaseEngine init failed")
+            cleanup()
+            throw error
         }
     }
 
     @Suppress("TooGenericExceptionCaught")
     fun startServer() {
-        val runtime =
-            nodeRuntime
-                ?: run {
-                    Timber.w("Skip starting CaseEngine: runtime is not initialized")
-                    return
-                }
+        val runtime = checkNotNull(nodeRuntime) { "CaseEngine is closed" }
         if (isRunning) return
         isRunning = true
         shouldAwait = true
@@ -107,19 +103,20 @@ class CaseEngine(
 
         thread =
             Thread {
+                var failure: Exception? = null
                 try {
                     runtime.getExecutor("process.chdir(process.env.SUB_STORE_WORKING_DIR)").executeVoid()
 
-                    runtime.getExecutor(codeFile).executeVoid()
+                    runtime.getExecutor(readBackendScript(codeFile)).setResourceName(codeFile.absolutePath).executeVoid()
                     while (shouldAwait) {
                         runtime.await(V8AwaitMode.RunNoWait)
                         if (shouldAwait) Thread.sleep(10)
                     }
-                } catch (_: InterruptedException) {} catch (error: Exception) {
-                    Timber.e(error, "CaseEngine run failed")
+                } catch (error: Exception) {
+                    if (shouldAwait) failure = error
                 } finally {
                     cleanup()
-                    runCatching { onTerminated(this@CaseEngine) }
+                    runCatching { onTerminated(this@CaseEngine, failure) }
                         .onFailure { Timber.e(it, "CaseEngine termination callback failed") }
                 }
             }
@@ -129,7 +126,13 @@ class CaseEngine(
                 }
     }
 
-    fun isInitialized(): Boolean = nodeRuntime != null
+    private fun readBackendScript(file: File): String =
+        // Android's non-i18n Javet cannot parse the Unicode property in Sub-Store's Gecko check.
+        // Cc is exactly U+0000–001F and U+007F–009F. Leave other regexes and the on-disk bundle alone.
+        file.readText().replace(
+            """/["\p{Cc}\u2028\u2029]/u""",
+            """/["\x00-\x1f\x7f-\x9f\u2028\u2029]/u""",
+        )
 
     override fun close() {
         stopServer()

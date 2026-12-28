@@ -25,6 +25,8 @@ import android.content.Intent
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.substore.engine.NativeLibraryManager
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -98,9 +100,9 @@ class SubStoreService : Service(), KoinComponent {
                     backendPort = request.backendPort,
                     frontendPort = request.frontendPort,
                     allowLan = request.allowLan,
-                    onTerminated = { terminated ->
+                    onTerminated = { terminated, failure ->
                         runCatching {
-                            serviceExecutor.execute { handleEngineTermination(terminated, startId) }
+                            serviceExecutor.execute { handleEngineTermination(terminated, startId, failure) }
                         }
                     },
                 )
@@ -110,16 +112,12 @@ class SubStoreService : Service(), KoinComponent {
             }
             caseEngine = engine
 
-            if (!engine.isInitialized()) {
-                error("Failed to initialize CaseEngine")
-            }
-
             engine.startServer()
             activeRequest = request
             controller.markRunning()
         }
             .onFailure { error ->
-                Timber.e(error, "Sub-Store service start failed")
+                if (generation.get() == opGeneration) reportFailure(error)
                 cleanupService()
                 mainHandler.post { stopSelf(startId) }
             }
@@ -142,8 +140,15 @@ class SubStoreService : Service(), KoinComponent {
             false
         }
 
-    private fun handleEngineTermination(engine: CaseEngine, startId: Int) {
+    private fun reportFailure(error: Throwable) {
+        Timber.e(error, "Sub-Store service failed")
+        val reason = error.message?.lineSequence()?.firstOrNull()?.take(120) ?: YumeTxt.Util.Error.UnknownError
+        toast(YumeTxt.Home.Message.StartFailed.format("Sub-Store · $reason"))
+    }
+
+    private fun handleEngineTermination(engine: CaseEngine, startId: Int, failure: Exception?) {
         if (caseEngine !== engine) return
+        if (failure != null) reportFailure(failure)
         resetState()
         mainHandler.post { stopSelfResult(startId) }
     }
