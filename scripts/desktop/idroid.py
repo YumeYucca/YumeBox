@@ -10,13 +10,44 @@ from xml.etree import ElementTree
 
 from alpha import ROOT
 
+GUEST_PATH = '/opt/yumebox/rust/bin:/opt/yumebox/go/bin:/usr/bin:/bin:/usr/sbin:/sbin'
 
-def guest(*command):
+
+def guest(*command, timeout=600):
     subprocess.run([
         os.environ['IDROID_RUNNER'], '--root', os.environ['IDROID_ROOT'],
-        '--ikernel', os.environ['IDROID_IKERNEL'], '--timeout', '600', '--',
+        '--ikernel', os.environ['IDROID_IKERNEL'], '--timeout', str(timeout), '--',
         '/bin/bash', '-c', 'cd /work/workspace/desktop && exec "$@"', 'idroid', *command,
     ], check=True)
+
+
+def guest_script(script, timeout=600):
+    subprocess.run([
+        os.environ['IDROID_RUNNER'], '--root', os.environ['IDROID_ROOT'],
+        '--ikernel', os.environ['IDROID_IKERNEL'], '--timeout', str(timeout), '--',
+        '/bin/bash', '-lc', script,
+    ], check=True)
+
+
+def build_override(arch):
+    cpu = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
+    target = f'{cpu}-apple-darwin'
+    cargo_home = os.environ.get('YUME_IDROID_CARGO_HOME', '/work/workspace/desktop/build/idroid-cargo')
+    offline = '--offline' if os.environ.get('YUME_IDROID_CARGO_OFFLINE') == '1' else ''
+    guest_script(f'''
+set -euo pipefail
+export PATH="{GUEST_PATH}"
+export CARGO_HOME="{cargo_home}"
+export CARGO_BUILD_JOBS="${{CARGO_BUILD_JOBS:-2}}"
+export MACOSX_DEPLOYMENT_TARGET="13.0"
+export SDKROOT="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
+command -v cargo >/dev/null
+command -v go >/dev/null
+cargo build --release --locked {offline} --bin override \\
+  --manifest-path /work/workspace/override/rust/Cargo.toml \\
+  --target {target} \\
+  --target-dir /work/workspace/desktop/build/override-tools
+''', timeout=1800)
 
 
 def verify_bundle(app, arch, config):
