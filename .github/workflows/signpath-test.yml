@@ -151,19 +151,25 @@ jobs:
           if (!$cert -or $sig.SignatureType -ne 'Authenticode') {
             throw 'Expected an embedded Authenticode signature'
           }
-          # PowerShell reports CERT_E_UNTRUSTEDROOT as UnknownError. Check the
-          # underlying reason and never install the test certificate as a root.
+          # Public YumeBox [OSS] test signer from job 161906032584. Update on certificate rotation.
+          $testSigner = '4948488101ED93346FB60598148E6AC967B2EAE1'
+          if ($cert.Thumbprint -ne $testSigner) {
+            throw "Unexpected SignPath test signer: $($cert.Thumbprint)"
+          }
           if ($sig.Status -ne 'Valid') {
+            if ($sig.Status -ne 'UnknownError') {
+              throw "Invalid Authenticode signature: $($sig.Status)"
+            }
+            # Get-AuthenticodeSignature can recover the embedded signer via WinVerifyTrust
+            # even when FileSignatureInfo only reports the chain failure.
             $stream = [IO.File]::OpenRead($signed)
             try {
-              $info = [Microsoft.Security.Extensions.FileSignatureInfo]::GetFromFileStream($stream)
+              $reason = [Microsoft.Security.Extensions.FileSignatureInfo]::GetFromFileStream($stream).StateReason
             } finally { $stream.Dispose() }
-            if ($sig.Status -ne 'UnknownError' -or $cert.Subject -ne $cert.Issuer -or
-                $info.Kind -ne 'Embedded' -or $info.StateReason -ne 'UntrustedRoot' -or
-                $info.SigningCertificate.Thumbprint -ne $cert.Thumbprint) {
-              throw "Invalid test signature: $($sig.Status) / $($info.StateReason)"
+            if ($reason -ne 'UntrustedRoot') {
+              throw "Unexpected Authenticode verification failure: $reason"
             }
-            Write-Warning 'Self-signed test certificate. Windows does not trust this root.'
+            Write-Warning 'Matched the YumeBox test certificate. Windows does not trust this root.'
           }
       - name: Upload signed test EXE (not a Release asset)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
