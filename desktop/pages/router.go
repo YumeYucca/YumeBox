@@ -461,7 +461,7 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, inset func() float3
 		})
 	}
 	if !tunnel {
-		section("入站端口", "局域网访问只控制手动代理。端口留空跟随配置。", fields[:7])
+		section("入站端口", "局域网访问只控制手动代理。端口留空时跟随配置，透明代理缺少端口时自动选择。", fields[:7])
 		return
 	}
 	section("TUN 虚拟网卡", "", fields[7:11])

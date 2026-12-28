@@ -1,7 +1,7 @@
 {
   "关闭接管后仍可保留协议和范围设置。": "Pausing interception keeps your protocol and scope choices.",
   "入站端口": "Inbound ports",
-  "局域网访问只控制手动代理。端口留空跟随配置。": "LAN access applies to manual proxies only. Blank ports use the profile.",
+  "局域网访问只控制手动代理。端口留空时跟随配置，透明代理缺少端口时自动选择。": "LAN access applies only to manual proxies. Blank ports follow the profile. Missing transparent proxy ports are selected automatically.",
   "监听地址": "Bind address",
   "TUN 路由": "TUN routing",
   "自动重定向": "Auto redirect",

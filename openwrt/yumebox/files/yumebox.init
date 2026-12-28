@@ -314,9 +314,37 @@ stage_network() {
 }
 
 # The running instance may still own the ports that will be reused.
+socket_owner() {
+	netstat -lxnp 2>/dev/null | awk -v sock="${API_SOCKET:-$RUN/api.sock}" '$NF == sock { split($(NF-1), p, "/"); print p[1]; exit }'
+}
+
+# Only used for omitted ports. Keep the choice deterministic across preview,
+# validation and reload, without persisting defaults into the profile or UCI.
+free_transparent_port() {
+	local listening owner
+	owner=$(socket_owner)
+	listening=$(netstat -lnptu 2>/dev/null) || return 1
+	printf '%s\n' "$listening" | awk -v owner="$owner" -v first="$1" -v reserved="$2" '
+		BEGIN {
+			n = split(reserved, ports, " ")
+			for (i = 1; i <= n; i++) busy[ports[i]] = 1
+		}
+		/^(tcp|udp)/ {
+			split($NF, p, "/")
+			if (owner != "" && p[1] == owner) next
+			sub(/^.*:/, "", $4)
+			busy[$4] = 1
+		}
+		END {
+			for (port = first; port <= 7999; port++)
+				if (!(port in busy)) { print port; exit }
+			exit 1
+		}'
+}
+
 ports_available() {
 	local owner
-	owner=$(netstat -lxnp 2>/dev/null | awk -v sock="${API_SOCKET:-$RUN/api.sock}" '$NF == sock { split($(NF-1), p, "/"); print p[1]; exit }')
+	owner=$(socket_owner)
 	netstat -lnptu 2>/dev/null | awk -v owner="$owner" -v bind="$1" -v http="$2" -v both="$3" -v wildcard="$4" -v udp="$5" '
 		/^(tcp|udp)/ {
 			split($NF, p, "/")
@@ -350,12 +378,13 @@ EOF
 	if [ "$tcp$udp" != offoff ]; then
 		# An existing wildcard listener is usable only if it supports the
 		# selected protocols and address families. Never guess among candidates.
-		local listeners type addr number supports_udp
-		listeners=$("$CORE" yq -r '.listeners[]? |
+		local listeners type addr number supports_udp reserved=""
+		listeners=$("$CORE" yq --yaml-fix-merge-anchor-to-spec -r 'explode(.) | .listeners[]? |
 			[.type, (.listen // "0.0.0.0"), .port, (.udp != false)] | join(" ")' "$RUN/next.yaml") || return 1
 		local want_tp="$tproxy" want_red="$redir"
 		while read -r type addr number supports_udp; do
 			valid_port "$number" || continue
+			reserved="$reserved $number"
 			if { [ "$tcp" = tproxy ] || [ "$udp" = tproxy ]; } && [ "$number" = "$want_tp" ]; then
 				[ "$type" = tproxy ] && { [ "$udp" != tproxy ] || [ "$supports_udp" = true ]; } || { fail 'YB_PORT_CONFLICT'; return 1; }
 			elif [ "$tcp" = redirect ] && [ "$number" = "$want_red" ]; then
@@ -379,6 +408,20 @@ EOF
 		done <<EOF
 $listeners
 EOF
+		local auto_red=0 auto_tp=0
+		if [ "$tcp" = redirect ] && [ "$redir" = 0 ]; then auto_red=1; fi
+		if { [ "$tcp" = tproxy ] || [ "$udp" = tproxy ]; } && [ "$tproxy" = 0 ]; then auto_tp=1; fi
+		if [ "$auto_red$auto_tp" != 00 ]; then
+			local extra
+			extra=$("$CORE" yq --yaml-fix-merge-anchor-to-spec -r 'explode(.) | [.dns.listen, .external-controller, .external-controller-tls] | .[] | select(. != null)' "$RUN/next.yaml") || return 1
+			reserved="$reserved $http $socks $mixed $redir $tproxy $(printf '%s\n' "$extra" | sed -n 's/^.*:\([0-9][0-9]*\)$/\1/p')"
+		fi
+		if [ "$auto_red" = 1 ]; then
+			redir=$(free_transparent_port 7892 "$reserved") || { fail 'YB_PORT_BUSY'; return 1; }
+		fi
+		if [ "$auto_tp" = 1 ]; then
+			tproxy=$(free_transparent_port 7895 "$reserved $redir") || { fail 'YB_PORT_BUSY'; return 1; }
+		fi
 	fi
 	# Check the effective ports, including values inherited from the profile.
 	for port in "$redir" "$tproxy" "$http" "$socks" "$mixed"; do
