@@ -6,21 +6,21 @@ on:
       version:
         type: string
         required: true
-
-permissions:
-  contents: read
+      source_run:
+        type: string
+        default: ''
 
 jobs:
   feed:
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    environment: openwrt-signing
+    environment: ${{ inputs.source_run && 'openwrt-nightly-signing' || 'openwrt-signing' }}
     concurrency:
       group: openwrt-feed
       queue: max
     env:
       YUME_VERSION: ${{ inputs.version }}
-      FEED_URL: https://update.yumebox.yumeyuka.moe/openwrt/stable
+      FEED_URL: https://update.yumebox.yumeyuka.moe/openwrt/${{ inputs.source_run && 'nightly' || 'stable' }}
     steps:
       - name: Check the release source
         run: |
@@ -29,11 +29,27 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
+        if: inputs.source_run == ''
         with:
           pattern: YumeBox-openwrt-*.tar.gz
           skip-decompress: true
           merge-multiple: true
           path: bundles
+      - uses: actions/download-artifact@v8.0.2
+        if: inputs.source_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          pattern: YumeBox-openwrt-*.tar.gz
+          skip-decompress: true
+          merge-multiple: true
+          path: bundles
+      - name: Verify Nightly artifacts against the original run
+        if: inputs.source_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: python3 scripts/release/openwrt_feed.py verify
       - name: Verify every target and checksum
         run: python3 scripts/openwrt.py --assemble
       - name: Prepare pinned signing tools

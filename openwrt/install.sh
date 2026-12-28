@@ -64,7 +64,7 @@ else
 	cp "$work/key" "$work/keys/yumebox.pem"
 	fetch "$url" "$work/packages.adb"
 	apk --keys-dir "$work/keys" verify "$work/packages.adb"
-	key=/etc/apk/keys/yumebox.pem
+	key=/etc/apk/keys/@APK_KEY@
 	conf=/etc/apk/repositories.d/yumebox.list
 	echo "$url" > "$work/feed"
 fi

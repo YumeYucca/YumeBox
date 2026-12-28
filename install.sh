@@ -81,7 +81,8 @@ router() {
                 download_verified
                 [ "$verify" = yes ] || sh "$file" --install
                 return
-            fi ;;
+            fi
+            [ "$channel" = stable ] || die 'No signed Nightly feed is available. Use --archive for a standalone download.' ;;
     esac
     verified "platform=openwrt&arch=$DISTRIB_ARCH&format=tar.gz&firmware=$series"
     tar -xzf "$file"
@@ -166,10 +167,12 @@ android() {
 
 main() {
     target=auto
+    channel=stable
     verify=no
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --verify-only) verify=yes ;;
+            --nightly) channel=nightly ;;
             --web)
                 [ "$target" = auto ] && [ -n "${2:-}" ] || die 'Expected --web NEW_DIRECTORY'
                 target=web; shift
@@ -177,7 +180,7 @@ main() {
             --android|--feed-only|--archive)
                 [ "$target" = auto ] || die 'Choose one target'
                 target=${1#--} ;;
-            *) die 'Usage: sh install.sh [--verify-only] [--web NEW_DIRECTORY | --android | --feed-only | --archive]' ;;
+            *) die 'Usage: sh install.sh [--verify-only] [--web NEW_DIRECTORY | --android | [--nightly] [--feed-only | --archive]]' ;;
         esac
         shift
     done
@@ -185,7 +188,11 @@ main() {
         feed-only|archive)
             [ -r /etc/openwrt_release ] || die 'This option requires OpenWrt' ;;
     esac
-    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&output=tsv"
+    if [ "$channel" = nightly ]; then
+        [ -r /etc/openwrt_release ] || die '--nightly requires OpenWrt'
+        case "$target" in auto|feed-only|archive) ;; *) die '--nightly requires an OpenWrt target' ;; esac
+    fi
+    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
     work=$(mktemp -d /tmp/yumebox.XXXXXXXX)
     trap 'rm -rf "$work"' EXIT
     cd "$work"
