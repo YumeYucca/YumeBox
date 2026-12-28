@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use YumeBox, please cite it as follows."
+type: software
+title: "YumeBox"
+authors:
+  - name: "YumeYucca"
+    website: "https://github.com/YumeYucca"
+abstract: >-
+  YumeBox is a cross-platform proxy client for Android, Windows, macOS,
+  Linux, and OpenWrt. It also provides a web dashboard for managing
+  Mihomo instances.
+repository-code: "https://github.com/YumeYucca/YumeBox"
+url: "https://yumebox.yumeyuka.moe/"
+license: AGPL-3.0-only
+keywords:
+  - proxy
+  - vpn
+  - mihomo
+  - android
+  - windows
+  - macos
+  - linux
+  - openwrt
+  - web-dashboard
+  - cross-platform
