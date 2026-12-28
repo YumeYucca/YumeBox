@@ -350,7 +350,9 @@ class RollingNightlyTest(unittest.TestCase):
             checksums(folder, names, folder / 'SHA256SUMS')
             notify = nightly.publish(folder, v, scope, commit, 'owner/repo', openwrt_full=openwrt_full,
                                      website_catalog=website_catalog)
-        expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items() if name != 'SHA256SUMS'}
+        pending = nightly.managed_builds(self.release).get('pending_cleanup', {}).get('remove', {})
+        expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()
+                    if name != 'SHA256SUMS' and name not in pending}
         self.assertEqual({name: sha for sha, name in (line.split('  ') for line in
                           self.files['SHA256SUMS'].decode().splitlines())}, expected)
         self.assertFalse(self.release['draft'])
@@ -559,22 +561,56 @@ class RollingNightlyTest(unittest.TestCase):
             self.assertEqual(packages().keys(), full.keys())
             self.assertTrue(all(f'-{nightly_stamp(5)}.' in name for name in packages().values()))
 
-    def test_previous_desktop_and_web_catalog_retires_after_the_deployment_grace_period(self):
+    def test_previous_downloads_retire_only_after_catalog_verification(self):
         self.roll(1, 'all')
         builds = nightly.managed_builds(self.release)
         old = (builds['desktop']['files'].keys() | builds['pages']['files'].keys()
                | builds[nightly.OPENWRT_EXTRA]['files'].keys())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'catalog.json'
-            with patch.object(nightly, 'time', return_value=100):
-                self.roll(2, 'desktop', website_catalog=path)
+            self.roll(2, 'desktop', website_catalog=path)
             self.assertTrue(old <= self.files.keys())
             exposed = {file['name'] for files in json.loads(path.read_text())['packages'].values() for file in files}
             self.assertFalse(old & exposed)
-            with patch.object(nightly, 'time', return_value=101 + nightly.CATALOG_GRACE_SECONDS):
-                self.roll(3, 'desktop', website_catalog=path)
+            catalog = json.loads(path.read_text())
+            with patch.object(nightly, 'wait_for_catalog', side_effect=ValueError('stale')):
+                with self.assertRaisesRegex(ValueError, 'stale'):
+                    nightly.cleanup('owner/repo', catalog)
+            self.assertTrue(old <= self.files.keys())
+            self.roll(2, 'desktop', website_catalog=path)
+            with patch.object(nightly, 'wait_for_catalog'):
+                with self.assertRaisesRegex(ValueError, 'changed'):
+                    nightly.cleanup('owner/repo', {})
+                self.assertTrue(old <= self.files.keys())
+                del self.files[next(iter(old))]
+                nightly.cleanup('owner/repo', catalog)
+                nightly.cleanup('owner/repo', catalog)
         self.assertFalse(old & self.files.keys())
         self.assertTrue(exposed <= self.files.keys())
+        self.assertTrue(nightly.ready_for_increment())
+        self.assertNotIn('pending_cleanup', nightly.managed_builds(self.release))
+
+    def test_cleanup_migrates_legacy_checksums_without_removing_feed_or_previous_apk(self):
+        self.roll(1, 'all')
+        self.roll(2, 'android')
+        original = self.files.copy()
+        builds = nightly.managed_builds(self.release)
+        old = 'YumeBox-web-v1.1.0-n.01381336.zip'
+        self.files[old] = b'old'
+        builds['retired_downloads'] = dict(files={old: hashlib.sha256(b'old').hexdigest()}, expires={old: 9999999999})
+        self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
+        self.release['body'] = nightly.notes(builds)
+        feed = 'OpenWrt-25.12-x86_64-9131.adb'
+        self.files[feed] = b'signed index'
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.devnull):
+            path = Path(tmp) / 'catalog.json'
+            nightly.refresh_catalog('owner/repo', path)
+            self.assertIn(old, self.files)
+            self.assertEqual(original['SHA256SUMS'], self.files['SHA256SUMS'])
+            with patch.object(nightly, 'wait_for_catalog'):
+                nightly.cleanup('owner/repo', json.loads(path.read_text()))
+        self.assertEqual(self.files, {**original, feed: b'signed index'})
+        self.assertTrue(nightly.ready_for_increment())
 
     def test_previous_apk_survives_until_the_next_android_roll(self):
         self.roll(1, 'all')

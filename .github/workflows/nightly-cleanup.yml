@@ -1,0 +1,35 @@
+name: Refresh Nightly catalog and clean up old downloads
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    if: github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe' && vars.DOWNLOAD_CATALOG_REPO != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    concurrency:
+      group: nightly-release
+      queue: max
+    env:
+      DOWNLOAD_CATALOG_PATH: download-catalog.json
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refresh checksums and catalog without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/nightly.py --refresh-catalog
+      - uses: ./.github/actions/publish-download-catalog
+        with:
+          repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
+          deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
+          manifest: download-catalog.json
+      - name: Verify public catalog and remove superseded downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/nightly.py --cleanup
