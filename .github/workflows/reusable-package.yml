@@ -176,16 +176,19 @@ jobs:
           path: desktop/build/geo
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
-      - name: Run desktop Go tests with the packaged Mihomo core
+      - name: Run desktop Go tests against the installed Linux payload
         if: matrix.target == 'linux-amd64'
         working-directory: desktop
         env:
-          YUMEBOX_TEST_CORE_DIR: ${{ github.workspace }}/desktop/build/linux-amd64
-        run: go test ./...
+          YUMEBOX_TEST_CORE_DIR: ${{ runner.temp }}/yumebox-linux-amd64
+        run: |
+          mkdir "$YUMEBOX_TEST_CORE_DIR"
+          tar -xzf dist/linux-amd64/yumebox-*-linux-amd64.tar.gz -C "$YUMEBOX_TEST_CORE_DIR"
+          go test ./...
       - name: Compare compiled DNS policy behavior with packaged Mihomo
         if: matrix.target == 'linux-amd64'
         run: |
-          python override/tests/mihomo_parity.py --mihomo desktop/build/linux-amd64/mihomo-alpha -- desktop/build/linux-amd64/override apply
+          python override/tests/mihomo_parity.py --mihomo "$RUNNER_TEMP/yumebox-linux-amd64/mihomo-alpha" -- "$RUNNER_TEMP/yumebox-linux-amd64/override" apply
       - name: Sign Windows payload, portable build and NSIS installer
         if: runner.os == 'Windows' && inputs.channel == 'stable' && vars.WINDOWS_SIGNING == 'true'
         shell: pwsh
