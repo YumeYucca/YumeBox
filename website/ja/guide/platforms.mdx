@@ -1,0 +1,135 @@
+---
+title: プラットフォームごとの違い
+sidebarTitle: プラットフォームごとの違い
+description: Android、デスクトップ、OpenWrt、Web パネルで、実行時にネットワークやコントローラーの設定がどう変わるかを説明します。
+icon: monitor-smartphone
+---
+
+プロファイルには利用者の選択が記録されます。その選択をどう実現するかは、プラットフォームによって異なります。個々の端末の制約は、その端末の中にとどめるべきです。
+
+以下の調整はこの端末でのみ有効で、購読元のファイルには書き戻しません。特に断りのない限り、フィールドは Mihomo のものです。
+
+## Android
+
+VPN では Android が、Root TUN ではコアがネットワークインターフェースを作成します。同じプロファイルに `tun.mtu: 1400` と指定しても、Root TUN はその値を使い、VPN はシステムのインターフェースの MTU である `1500` を使います。
+
+### VPN
+
+インターフェースと経路はシステムが管理します。「すべての上書きを無効化」をオンにしても、コアはシステムのインターフェースに接続する必要があります。
+
+| `tun` のフィールド | 実行時の値 |
+| --- | --- |
+| `enable` | 常に有効 |
+| `device`、`file-descriptor` | アダプターが指定するデバイス名と、システムが渡すインターフェースのファイル記述子 |
+| `mtu` | `1500` |
+| `inet4-address` | `172.19.0.1/30` |
+| `inet6-address` | IPv6 が有効なら `fdfe:dcba:9876::1/126`、無効なら空 |
+| `auto-route`、`auto-redirect`、`auto-detect-interface` | すべて `false` |
+| `stack` | プロファイルの値を使用 |
+| `dns-hijack` | 既定では明示した対象のみを残す。アプリで DNS ハイジャックを有効にし、プロファイルで `dns.enable: true` を指定した場合は `[0.0.0.0:53]` に置き換える |
+
+システム HTTP プロキシには `mixed-port`、`port` の順に試します。どちらもローカルで使えない場合は、新たなポートを開かずに設定を省略します。
+
+### Root TUN
+
+既定では `tun.enable: true` または名前付きの TUN リスナーが必要です。「アプリで TUN を管理」を選ぶと、アプリが `--managed-tun` で TUN を有効にし、未指定の項目を補います。アプリによる管理と名前付きの TUN リスナーは併用できません。
+
+| `tun` のフィールド | アプリ管理時の値 |
+| --- | --- |
+| `enable` | 常に `true` |
+| `device`、`mtu`、`stack` | アプリの設定を使用。初期値は順に `Yume`、`1500`、`mips` |
+| `inet4-address`、`inet6-address` | IPv4 は `172.19.0.1/30`。IPv6 が有効なら `fdfe:dcba:9876::1/126` も指定 |
+| `auto-route`、`auto-redirect`、`strict-route` | アプリの設定を使用。初期値は順に `true`、`true`、`false` |
+| `auto-detect-interface` | `true` |
+| `route-exclude-address` | アプリで設定した除外経路 |
+| `include-uid`、`exclude-uid`、`include-android-user` | アプリごとのアクセス制御と対象の Android ユーザーに基づいて生成 |
+| `exclude-uid-range` | `["0:9999"]` |
+
+アプリで管理する場合も、`tun.dns-mode` と明示的に指定した `tun.dns-hijack` は変更しません。ハイジャックの対象を省略した場合は、プロファイル自体で TUN を有効にしているときに限り、コアのワイルドカード指定を引き継ぎます。
+
+### eBPF
+
+`listeners` に `type: ebpf` のエントリーが必要です。このリスナーがない場合、`tun.enable` が真の場合、または名前付きの TUN リスナーがある場合は、起動時の検証に失敗します。
+
+### プロバイダーとコントローラー
+
+| フィールド | 通常の起動時の処理 |
+| --- | --- |
+| `proxy-providers.*.path`、`rule-providers.*.path` | liboverride がパスを現在の購読のキャッシュディレクトリに変更する。インライン形式以外のプロバイダーでパスが未指定なら、ダウンロード URL からファイル名を生成する |
+| `external-controller-unix` | アプリ専用のソケットを使用 |
+| `external-controller-tls`、`external-controller-pipe` | 待ち受けアドレスを消去 |
+| `external-controller`、`secret` | HTTP 制御に対応している場合はプロファイルの値を使用。アドレスが未指定で、Root モードまたは HTTP 経由の制御を使う場合は、ループバックにランダムなポートを割り当て、シークレットを生成する |
+
+「すべての上書きを無効化」をオンにすると、購読の上書き、パスの変更、アプリによる Root TUN の管理、VPN での追加の DNS ハイジャック、システム HTTP プロキシの設定を省略します。コントローラーはプロファイルの設定を引き継ぎ、Unix ソケットのアドレスがない場合に限ってローカルソケットを補います。
+
+### Android のその他のコア
+
+| コア | VPN 起動時の主な調整 |
+| --- | --- |
+| Clash-RS | システムのインターフェースとゲートウェイを使用し、MTU を `1500` に設定。自動ルーティングとインターフェースの自動検出を無効にする。`external-controller-ipc` を消去し、アプリの制御チャネルを使う。Geo ファイルのパスがなければ端末内を検索する |
+| Concord | `proxy-providers` と `rule-providers` のパスを調整し、`external-controller`、`secret`、VPN のインターフェースとアドレスを渡す。MTU は `1500`。`dns.enable` が真の場合のみ DNS の転送先を渡す |
+| Meow-RS | `external-controller`、`external-controller-tls`、`external-controller-unix`、`external-controller-pipe` をリセットし、アプリの設定に応じて Unix と HTTP のコントローラーを有効にする。インターフェース、ゲートウェイ、DNS ハイジャックの設定は別途渡す |
+
+## デスクトップ
+
+Windows、macOS、Linux では既定でプロファイルの設定を使います。端末で指定したポートと TUN の設定は購読とは別に保存され、購読を切り替えても有効です。
+
+端末のネットワーク設定は、既定の上書きと購読ごとの上書きの後に適用します。次の 5 項目の上書きは初期状態では無効です。
+
+| 項目 | 上書きの対象 |
+| --- | --- |
+| 混合ポート | `mixed-port`。設定画面に表示される `7890` は自動では適用されない |
+| LAN アクセス | `allow-lan`。`bind-address` は変更しない |
+| ルーティングモード | 保存済みの `mode` |
+| TUN の切り替え | `tun.enable`。手動で TUN を切り替えると、この上書きが有効になる |
+| TUN パラメーター | TUN が有効な場合のみ以下の設定を適用 |
+
+### TUN パラメーター
+
+| フィールド | 書き込み条件 |
+| --- | --- |
+| `ipv6`、`tun.stack`、`tun.auto-route`、`tun.auto-detect-interface`、`tun.strict-route` | 端末の設定を使い、`dns.ipv6` は変更しない |
+| `tun.auto-redirect` | Linux のみ。自動ルーティングと自動リダイレクトがともに有効な場合は `true` |
+| `tun.device`、`tun.mtu` | デバイス名は空でない場合、MTU はゼロでない場合に書き込む |
+| `tun.dns-hijack`、`tun.route-exclude-address` | 空でないリストは元の値を置き換える。空欄なら元の値を引き継ぐ |
+
+### コントローラー
+
+Windows では `-ext-ctl-pipe` で名前付きパイプを、macOS と Linux では `-ext-ctl-unix` でローカルソケットを指定します。プロファイルの `external-controller-pipe` または `external-controller-unix` が空でない場合は検証に失敗します。`external-controller`、`external-controller-tls`、`external-controller-cors`、`secret` はプロファイルの値を使います。
+
+## OpenWrt
+
+ルーターは端末とゲートウェイの両方を兼ねます。TUN は既定でプロファイルに従います。透過プロキシは専用のリスナーで転送された通信を受け取り、ルーティングマークでルーター自身のリクエストのループを防ぎます。詳しくは [OpenWrt ガイド（中国語）](/guide/openwrt)をご覧ください。
+
+### ネットワーク設定
+
+LuCI の設定はすべての購読に適用されます。「設定に従う」を選ぶか空欄にすると元の値を引き継ぎます。インターフェースの一覧を空にするには `[]` と入力します。
+
+| 設定 | 上書きできるフィールド |
+| --- | --- |
+| プロキシポート | `port`、`socks-port`、`mixed-port` |
+| LAN アクセス | `allow-lan`、`bind-address` |
+| TUN の切り替え | `tun.enable` |
+| ネットワークインターフェース | `tun.stack`、`tun.device`、`tun.mtu` |
+| ルーティング | `tun.auto-route`、`tun.auto-redirect`、`tun.auto-detect-interface`、`tun.strict-route` |
+| インターフェースと除外経路 | `tun.include-interface`、`tun.exclude-interface`、`tun.route-exclude-address` |
+| DNS ハイジャック | `tun.dns-hijack` |
+
+TUN パラメーターは TUN が有効な場合にのみ適用されます。サービスが自動で LAN インターフェースを選択したり、`dns.enable` を有効にしたり、dnsmasq を変更したりすることはありません。
+
+LuCI は `-ext-ctl-unix` で専用ソケットを指定します。`external-controller`、`external-controller-tls`、`secret` はプロファイルの値を引き継ぎます。
+
+### 透過プロキシ
+
+| フィールド | 実行時の調整 |
+| --- | --- |
+| `tun.enable` | 通信の二重取り込みを防ぐため、常に無効 |
+| `redir-port`、`tproxy-port` | 選択したプロトコルでは LuCI で指定したポートを優先し、未指定ならプロファイルの値を使う。ポートを専用リスナーに割り当て、対応する最上位のフィールドを削除する |
+| `listeners` | 互換性のあるリスナーを再利用するか、必要に応じて `yumebox-redir` と `yumebox-tproxy` を追加する。新しいリスナーの `listen` は `::`。TProxy の `udp` は UDP を取り込むかどうかで決まる |
+| `routing-mark` | ルーター自身の通信を取り込む場合、未指定または `0` なら `22850` に設定。`22851` は予約値で、競合すると設定を適用できない |
+
+使えるポートやリスナーがない場合、TCP Redirect は `7892`、TProxy は `7895` から順に空きポートを探します。指定したポートが使用中ならエラーになります。透過プロキシは `allow-lan` と `bind-address` に影響しません。
+
+## Web パネル
+
+起動時の設定はコアが動作する端末で管理します。独立した Web パネルからコントローラーを通じて `mode` を切り替えても、現在の動作だけが変わります。

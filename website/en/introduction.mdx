@@ -17,47 +17,40 @@ icon: house
 ></video>
 </Frame>
 
- If the ending is separation, what is the meaning of meeting -- **爱×シンアイ女**
+If we part in the end, what was the point of meeting? — **恋×シンアイ彼女**
 
 <Card title="Usage" icon="book-open" href="/en/guide/usage" horizontal>
-  Learn which settings come from your profile, when YumeBox supplies missing values and why the same profile can behave differently across devices.
+  Learn why YumeBox puts the profile first.
 </Card>
 
 ## Introduction
 
-Before using YumeBox, please know:
-    - The copyright of the [YumeBox](https://github.com/YumeYucca/YumeBox) application icon and brand logo belongs to the project owner
-    - Branch versions must not use [YumeBox](https://github.com/YumeYucca/YumeBox) `项目名称` and continue to use `原始图标`
-    - First-party content for forked releases must not contain content related to the [Memory Overflow Working Group](https://oom-wg.dev/), including domain names
-      (such as `*.oom-wg.dev`, `*.gal.tf`, etc.), channels or group chats, etc.
+Before using YumeBox, please note the following.
 
-These should not be used in any forked version except for justification [YumeBox](https://github.com/YumeYucca/YumeBox) Original project source
+- The project owner holds the copyright to the [YumeBox](https://github.com/YumeYucca/YumeBox) app icon and brand marks.
+- Forks may not use the project name [YumeBox](https://github.com/YumeYucca/YumeBox) or the original icon.
+- Content created by the maintainers of a fork must not include material associated with the [Memory Overflow Working Group](https://oom-wg.dev/), including domain names such as `*.oom-wg.dev` and `*.gal.tf`, channels or group chats.
+
+Forks may refer to these names and materials only as reasonably necessary to identify [YumeBox](https://github.com/YumeYucca/YumeBox) as the original project.
 
 <GitHub.Repo repo="YumeYucca/YumeBox" />
 
+## Special note
 
-## Special
+**~~The author knows nothing about the code in this project. The code either works or it doesn’t. There’s no third possibility.~~**
 
-**~~The author knows nothing about the code in this project. The code is either available or unavailable, there is no third case. ~~**
+### June 1, 2026
 
-**The core concept of YumeBox is to overwrite as little content as possible in the original configuration, do not overwrite unless necessary, and refuse to abstract clear configuration [fields] (https://wiki.metacubex.one/config/) into ambiguous and ambiguous function switches**
-## Development
-
-The iterations of YumeBox have gradually stabilized so far, and will remain **Open Source & Free** in the future, promising no collection of personal data, no upload of your configuration, nodes or traffic, and no advertising. Only anonymous launch statistics are collected; see the privacy policy for details.
-
-### **June 1, 2026**
-
-***In order to maintain the good development of the project, the signature verification part has been removed. In addition, some terms have been added to limit the release of branch versions only. Please do not bring confusion, ambiguity or unnecessary burden to this project***
-
-
+***To support the project’s continued development, we removed signature verification and added terms that apply only to the distribution of forks. Please avoid creating confusion or extra work for the project.***
 
 ## Download
-If you need historical versions, please check [Update Log](./update/history)
+
+For earlier versions, see the [changelog](/en/update/history).
 The Android client requires Android 13 (API 33) or later.
 
 <CardGroup cols={2}>
     <Card title="Download page" icon="download" href="/en/download">
-        Automatically recommends a package for your device.
+        Get a package recommendation for your device.
     </Card>
 
     <Card title="GitHub Releases" icon="github" href="https://github.com/YumeYucca/YumeBox/releases">
@@ -68,21 +61,23 @@ The Android client requires Android 13 (API 33) or later.
 ## Usage statistics
 
 <Card title="Usage statistics" icon="chart-line" horizontal href="https://analytics.yumebox.yumeyuka.moe/">
-    View anonymous device, version and activity statistics.
+    View anonymous statistics on devices, versions and activity.
 </Card>
 
-## Other information
+The anonymous statistics show Android versions, device manufacturers, the share of each app version and app launch counts. The source code is available in the [analytics](https://github.com/YumeYucca/YumeBox/tree/Moe/analytics) directory. Anyone can deploy a copy using Cloudflare Workers and D1.
+
+## Other resources
 
 <Card title="Telegram group" icon="message-circle" horizontal href="https://t.me/Eden_Moe">
     Join the discussion and get the latest news.
 </Card>
 
 <CardGroup cols={2}>
-    <Card title="Configuration document" icon="settings" href="https://wiki.metacubex.one/config/">
-        Check out mihomo configuration instructions and best practices.
+    <Card title="Configuration guide" icon="settings" href="https://wiki.metacubex.one/config/">
+        Read the Mihomo configuration guide and best practices.
     </Card>
 
-    <Card title="overwrite" icon="file-pen" href="./override/overview">
-        Learn about built-in overrides and application methods.
+    <Card title="Overrides" icon="file-pen" href="/en/override/overview">
+        Explore built-in overrides and learn how to apply them.
     </Card>
 </CardGroup>

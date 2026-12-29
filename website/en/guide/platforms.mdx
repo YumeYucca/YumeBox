@@ -1,0 +1,135 @@
+---
+title: Platform differences
+sidebarTitle: Platform differences
+description: How Android, desktop clients, OpenWrt and the web dashboard handle network settings and controllers at runtime.
+icon: monitor-smartphone
+---
+
+Your profile records your choices. The platform determines how to put them into effect. Each device’s constraints should stay on that device.
+
+The changes below apply only to the local device. YumeBox never writes them back to the subscription. Unless otherwise noted, the fields refer to Mihomo.
+
+## Android
+
+In VPN mode, Android creates the network interface. In Root TUN mode, the core creates it. If a profile specifies `tun.mtu: 1400`, Root TUN keeps that value, while VPN uses the system interface’s MTU of `1500`.
+
+### VPN
+
+Android manages the interface and routes. Even with **Disable All Overrides** turned on, the core still needs access to the system interface.
+
+| `tun` field | Runtime value |
+| --- | --- |
+| `enable` | Always enabled |
+| `device`, `file-descriptor` | Device name set by the adapter and interface file descriptor supplied by Android |
+| `mtu` | `1500` |
+| `inet4-address` | `172.19.0.1/30` |
+| `inet6-address` | `fdfe:dcba:9876::1/126` when IPv6 is enabled, otherwise empty |
+| `auto-route`, `auto-redirect`, `auto-detect-interface` | All set to `false` |
+| `stack` | Inherited from the profile |
+| `dns-hijack` | By default, only explicitly specified targets remain. If DNS hijacking is enabled in the app and the profile sets `dns.enable: true`, the app replaces the targets with `[0.0.0.0:53]` |
+
+For the system HTTP proxy, YumeBox tries `mixed-port` first, then `port`. If neither local port is usable, it skips this step without opening another port.
+
+### Root TUN
+
+By default, the profile must specify `tun.enable: true` or a named TUN listener. With **Let the app manage TUN**, the app uses `--managed-tun` to enable TUN and fill in missing settings. Managed mode and named TUN listeners are mutually exclusive.
+
+| `tun` field | Value in managed mode |
+| --- | --- |
+| `enable` | Always `true` |
+| `device`, `mtu`, `stack` | App settings, initially `Yume`, `1500` and `mips` |
+| `inet4-address`, `inet6-address` | `172.19.0.1/30` for IPv4. The app also supplies `fdfe:dcba:9876::1/126` when IPv6 is enabled |
+| `auto-route`, `auto-redirect`, `strict-route` | App settings, initially `true`, `true` and `false` |
+| `auto-detect-interface` | `true` |
+| `route-exclude-address` | Routes excluded in the app settings |
+| `include-uid`, `exclude-uid`, `include-android-user` | Generated from per-app access rules and the selected Android users |
+| `exclude-uid-range` | `["0:9999"]` |
+
+Managed mode leaves `tun.dns-mode` and any explicit `tun.dns-hijack` targets unchanged. If no targets are specified, the core’s wildcard target applies only if the profile itself enables TUN.
+
+### eBPF
+
+`listeners` must contain an entry with `type: ebpf`. Startup validation fails if the listener is missing, `tun.enable` is true or a named TUN listener exists.
+
+### Providers and controllers
+
+| Field | Behavior at normal startup |
+| --- | --- |
+| `proxy-providers.*.path`, `rule-providers.*.path` | liboverride redirects paths to the current subscription’s cache directory. For a non-inline provider without a path, it derives the filename from the download URL |
+| `external-controller-unix` | Uses the app’s private socket |
+| `external-controller-tls`, `external-controller-pipe` | Clears the listening addresses |
+| `external-controller`, `secret` | Keeps the profile values when the core supports HTTP control. If no address is set and you use Root mode or the HTTP channel, the app allocates a random loopback port and generates a secret |
+
+**Disable All Overrides** skips subscription overrides, path changes, app-managed Root TUN, additional VPN DNS interception and system HTTP proxy setup. The controller keeps the profile settings. The app supplies a local socket only if the Unix socket address is missing.
+
+### Other Android cores
+
+| Core | Main adjustments at VPN startup |
+| --- | --- |
+| Clash-RS | Uses the system interface and gateway with an MTU of `1500`. Disables automatic routing and interface detection. Clears `external-controller-ipc` and uses the app’s control channel. Looks for local Geo files if paths are missing |
+| Concord | Adjusts the paths for `proxy-providers` and `rule-providers`. Receives `external-controller`, `secret`, the VPN interface and its addresses. The MTU is `1500`. The app passes DNS targets only when `dns.enable` is true |
+| Meow-RS | Resets `external-controller`, `external-controller-tls`, `external-controller-unix` and `external-controller-pipe`. Enables Unix and HTTP controllers according to app settings. The app passes the interface, gateway and DNS interception options separately |
+
+## Desktop
+
+Windows, macOS and Linux use the profile by default. Local port and TUN settings are independent of the subscription and stay in effect when you switch subscriptions.
+
+Local network settings apply after the default and subscription overrides. The following five overrides are off by default.
+
+| Option | What it overrides |
+| --- | --- |
+| Mixed port | `mixed-port`. The value `7890` shown in settings does not take effect automatically |
+| LAN access | `allow-lan`. Keeps `bind-address` unchanged |
+| Routing mode | The saved `mode` value |
+| TUN switch | `tun.enable`. Switching TUN on or off manually enables this override |
+| TUN options | Applies the settings below only when TUN is on |
+
+### TUN options
+
+| Field | When the value is written |
+| --- | --- |
+| `ipv6`, `tun.stack`, `tun.auto-route`, `tun.auto-detect-interface`, `tun.strict-route` | Uses local settings and leaves `dns.ipv6` unchanged |
+| `tun.auto-redirect` | Linux only. Set to `true` when both automatic routing and automatic redirection are enabled |
+| `tun.device`, `tun.mtu` | Writes the device name if nonempty and the MTU if nonzero |
+| `tun.dns-hijack`, `tun.route-exclude-address` | A nonempty list replaces the original. Leave it blank to inherit the profile value |
+
+### Controller
+
+Windows specifies a named pipe with `-ext-ctl-pipe`. macOS and Linux specify a local socket with `-ext-ctl-unix`. Validation fails if either `external-controller-pipe` or `external-controller-unix` is nonempty in the profile. The profile values for `external-controller`, `external-controller-tls`, `external-controller-cors` and `secret` remain unchanged.
+
+## OpenWrt
+
+The router acts as both a host and a gateway. TUN follows the profile by default. The transparent proxy uses dedicated listeners for forwarded traffic and a routing mark to keep local requests from looping back into the proxy. See the [OpenWrt guide (Chinese)](/guide/openwrt).
+
+### Network settings
+
+LuCI settings apply to every subscription. Select **Use profile** or leave a field blank to inherit its value. Enter `[]` to clear an interface list.
+
+| Setting | Fields you can override |
+| --- | --- |
+| Proxy ports | `port`, `socks-port`, `mixed-port` |
+| LAN access | `allow-lan`, `bind-address` |
+| TUN switch | `tun.enable` |
+| Network interface | `tun.stack`, `tun.device`, `tun.mtu` |
+| Routing | `tun.auto-route`, `tun.auto-redirect`, `tun.auto-detect-interface`, `tun.strict-route` |
+| Interfaces and excluded routes | `tun.include-interface`, `tun.exclude-interface`, `tun.route-exclude-address` |
+| DNS hijacking | `tun.dns-hijack` |
+
+TUN options apply only when TUN is on. The service does not automatically select a LAN interface, enable `dns.enable` or change dnsmasq.
+
+LuCI specifies a private socket with `-ext-ctl-unix`. The profile values for `external-controller`, `external-controller-tls` and `secret` remain unchanged.
+
+### Transparent proxy
+
+| Field | Runtime adjustment |
+| --- | --- |
+| `tun.enable` | Always off to prevent double interception |
+| `redir-port`, `tproxy-port` | For each selected protocol, the port set in LuCI takes precedence over the profile port. Dedicated listeners use these ports, and the service removes the corresponding top-level fields |
+| `listeners` | Reuses compatible listeners or adds `yumebox-redir` and `yumebox-tproxy` as needed. New listeners set `listen` to `::`. The TProxy `udp` flag depends on whether UDP interception is enabled |
+| `routing-mark` | When intercepting local traffic, the service replaces a missing value or `0` with `22850`. It rejects settings that conflict with the reserved value `22851` |
+
+If no suitable port or listener is available, the search for a free port starts at `7892` for TCP Redirect and `7895` for TProxy. A specified port that is already in use triggers an error. Transparent proxying leaves `allow-lan` and `bind-address` unchanged.
+
+## Web dashboard
+
+The device running the core manages the startup configuration. Changing `mode` through the controller in the standalone dashboard affects only the running instance.
