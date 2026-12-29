@@ -23,16 +23,36 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
+
+func elevationExecutable(exe string) string {
+	// Root cannot use the desktop user's FUSE mount. Relaunch the image
+	// so it gets its own mount, but keep using extracted binaries as-is.
+	image, dir := os.Getenv("APPIMAGE"), filepath.Dir(exe)
+	if filepath.IsAbs(image) && strings.HasPrefix(filepath.Base(dir), ".mount_") &&
+		filepath.Clean(os.Getenv("APPDIR")) == dir {
+		return image
+	}
+	return exe
+}
+
+// Exit 127 also covers execution errors. Suppress automatic authorization
+// retries without telling the user that access was necessarily denied.
+type pkexecFailure struct{}
+
+func (pkexecFailure) Error() string { return "pkexec (127)" }
+func (pkexecFailure) Unwrap() error { return ErrElevationDenied }
 
 func elevateRun(ctx context.Context, exe string, args []string) (string, error) {
 	pkexec, err := exec.LookPath("pkexec")
 	if err != nil {
 		return "", errors.New("未找到 pkexec (polkit)，无法请求管理员授权")
 	}
-	commandArgs := append([]string{exe}, args...)
+	commandArgs := append([]string{elevationExecutable(exe)}, args...)
 	command := exec.CommandContext(ctx, pkexec, commandArgs...)
 	output, err := command.CombinedOutput()
 	text := strings.TrimSpace(string(output))
@@ -48,11 +68,8 @@ func elevateRun(ctx context.Context, exe string, args []string) (string, error) 
 		case 126:
 			return "", ErrElevationCanceled
 		case 127:
-			return "", ErrElevationDenied
+			return text, pkexecFailure{}
 		}
-	}
-	if text != "" {
-		return text, fmt.Errorf("请求管理员授权失败 · %w · %s", err, text)
 	}
 	return text, fmt.Errorf("请求管理员授权失败 · %w", err)
 }
