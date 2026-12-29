@@ -1,7 +1,3 @@
-## 赞助商
-
-感谢 **Fengdu API Hub** 为本项目赞助 AI Token 额度！**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
-
 <div align="center">
   <img src="Yume.svg" width="96" height="96" alt="">
 
@@ -20,6 +16,10 @@
 ![YumeBox 的 macOS 和 Android 界面](preview.png)
 
 YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、macOS 和 Linux 的原生界面，已被 [Awesome MyGo](https://awesomemygo.dev/apps/yumebox) 收录。
+
+## 赞助商
+
+感谢 **Fengdu API Hub** 为本项目赞助 AI Token 额度！**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
 ## 快速安装
 

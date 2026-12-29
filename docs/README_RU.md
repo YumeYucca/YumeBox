@@ -1,7 +1,3 @@
-## Спонсоры
-
-Благодарим **Fengdu API Hub** за предоставление проекту токенов для работы с ИИ! **Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
-
 <div align="center">
   <img src="Yume.svg" width="96" height="96" alt="">
 
@@ -20,6 +16,10 @@
 ![Интерфейс YumeBox на macOS и Android](preview.png)
 
 Нативный интерфейс YumeBox для Windows, macOS и Linux создан с помощью [MyGo](https://github.com/egoist/mygo). Приложение вошло в каталог [Awesome MyGo](https://awesomemygo.dev/apps/yumebox).
+
+## Спонсоры
+
+Благодарим **Fengdu API Hub** за предоставление проекту токенов для работы с ИИ! **Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
 ## Быстрая установка
 

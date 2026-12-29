@@ -1,7 +1,3 @@
-## Sponsors
-
-Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! **Try it now →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
-
 <div align="center">
   <img src="docs/Yume.svg" width="96" height="96" alt="">
 
@@ -20,6 +16,10 @@ Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! *
 ![YumeBox on macOS and Android](docs/preview.png)
 
 YumeBox for Windows, macOS and Linux uses [MyGo](https://github.com/egoist/mygo) for its native UI and is featured in the [Awesome MyGo showcase](https://awesomemygo.dev/apps/yumebox).
+
+## Sponsors
+
+Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! **Try it now →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
 ## Quick install
 

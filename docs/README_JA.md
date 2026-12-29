@@ -1,7 +1,3 @@
-## スポンサー
-
-本プロジェクトに AI トークンの利用枠をご提供いただいた **Fengdu API Hub** に感謝します！**今すぐ試す →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
-
 <div align="center">
   <img src="Yume.svg" width="96" height="96" alt="">
 
@@ -20,6 +16,10 @@
 ![YumeBox の macOS 版と Android 版の画面](preview.png)
 
 YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [MyGo](https://github.com/egoist/mygo) を使用しています。[Awesome MyGo](https://awesomemygo.dev/apps/yumebox) でも紹介されています。
+
+## スポンサー
+
+本プロジェクトに AI トークンの利用枠をご提供いただいた **Fengdu API Hub** に感謝します！**今すぐ試す →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
 ## インストール方法
 
