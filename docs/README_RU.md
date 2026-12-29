@@ -21,6 +21,67 @@
 
 Благодарим **Fengdu API Hub** за предоставление проекту токенов для работы с ИИ! **Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
+## Быстрая установка
+
+### Android
+
+На устройстве ARM64 с Android 13 или новее [скачайте APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) и откройте его для установки.
+
+### Windows
+
+**Вручную** — [скачайте пакет для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#windows) и запустите EXE. Для переносной версии распакуйте ZIP целиком.
+
+**Или через PowerShell** — выполните команду для установки от имени текущего пользователя.
+
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
+
+### macOS
+
+**Вручную** — [скачайте DMG для Apple silicon или Intel](https://yumebox.yumeyuka.moe/ru/guide/download#macos), откройте его и перетащите YumeBox в «Программы».
+
+**Или через Терминал** — скрипт выберет PKG для вашего Mac и установит приложение в `/Applications`.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+Пакеты для macOS не прошли нотариальное заверение Apple.
+
+### Linux
+
+**С помощью скрипта** — выполните команду от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage в зависимости от дистрибутива и архитектуры.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+**Или вручную** — [скачайте пакет Linux для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#linux).
+
+### OpenWrt
+
+Поддерживаются 24.10, 25.12 и SNAPSHOT. После установки откройте «Службы → YumeBox» в LuCI.
+
+**Через SSH** — войдите на маршрутизатор как `root` и выполните команду. Пакеты установятся без добавления репозитория.
+
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
+
+**Или вручную** — [скачайте архив для своей прошивки и архитектуры](https://yumebox.yumeyuka.moe/ru/guide/download#openwrt) и следуйте [инструкции по установке без сети](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt).
+
+Чтобы использовать подписанный репозиторий, замените в команде выше `--archive` на `--feed-only`, затем установите `luci-app-yumebox` в LuCI.
+
+### Web
+
+[Открыть веб-панель](https://yumeyucca.github.io/YumeBox/webpage/) · [Скачать ZIP для своего сервера](https://yumebox.yumeyuka.moe/ru/guide/download#web)
+
+Подключитесь к работающему контроллеру Mihomo в браузере. Устанавливать клиент не нужно.
+
 ## Как YumeBox снижает нагрузку при передаче трафика
 
 На Android трафик пересылает нативная программа в отдельном процессе. Служба `VpnService` создаёт виртуальный сетевой интерфейс и передаёт его файловый дескриптор ядру прокси, которое напрямую читает и записывает пакеты. В режиме TUN ядро прокси само создаёт интерфейс и настраивает маршрутизацию. В режиме eBPF трафик перенаправляет программа, выполняемая в ядре Linux. Во всех трёх режимах пакеты идут в обход JVM. Меньше копирований данных и переключений контекста означает меньшие задержки и меньшую нагрузку на процессор.

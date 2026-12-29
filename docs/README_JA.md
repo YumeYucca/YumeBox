@@ -21,6 +21,67 @@ YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [My
 
 本プロジェクトに AI トークンの利用枠をご提供いただいた **Fengdu API Hub** に感謝します！**今すぐ試す →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
+## インストール方法
+
+### Android
+
+Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)し、開いてインストールします。
+
+### Windows
+
+**手動でインストール**　[x64 または ARM64 用のパッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)し、EXE を実行します。ポータブル版は ZIP をすべて展開します。
+
+**または PowerShell でインストール**　次のコマンドを実行すると、現在のユーザー向けにインストールされます。
+
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
+
+### macOS
+
+**手動でインストール**　[Apple シリコンまたは Intel 用の DMG をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#macos)して開き、YumeBox を「アプリケーション」にドラッグします。
+
+**またはターミナルでインストール**　Mac に合った PKG を自動で選択し、`/Applications` にインストールします。
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+macOS 用パッケージは Apple の公証を受けていません。
+
+### Linux
+
+**スクリプトでインストール**　一般ユーザーで次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動選択します。
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+**または手動でインストール**　[x64 または ARM64 用の Linux パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)します。
+
+### OpenWrt
+
+24.10、25.12、SNAPSHOT に対応しています。インストール後は LuCI の「サービス → YumeBox」から起動します。
+
+**SSH でインストール**　ルーターに `root` としてログインし、次のコマンドを実行します。フィードは追加されません。
+
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
+
+**または手動でインストール**　[ファームウェアと CPU に合うアーカイブをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)し、[オフラインインストールの手順](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt)に従ってください。
+
+署名付きフィードを使う場合は上のコマンドの `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
+
+### Web
+
+[Web ダッシュボードを開く](https://yumeyucca.github.io/YumeBox/webpage/) · [セルフホスト用 ZIP をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#web)
+
+ブラウザーから起動済みの Mihomo コントローラーに接続します。クライアントのインストールは不要です。
+
 ## 高速に動作する仕組み
 
 Android 版では、独立したプロセスで動くネイティブバイナリがトラフィックを転送します。`VpnService` が仮想ネットワークインターフェースを作成し、そのファイル記述子をプロキシコアに渡すと、コアが直接パケットを読み書きします。TUN モードではコア自身が仮想インターフェースの作成とルーティングの設定を行い、eBPF モードでは Linux カーネル内の eBPF プログラムがトラフィックを転送先に振り分けます。どのモードでもパケットごとに JVM を経由する必要がなく、余分なデータコピーやコンテキストスイッチに伴う遅延と CPU 負荷を抑えます。
