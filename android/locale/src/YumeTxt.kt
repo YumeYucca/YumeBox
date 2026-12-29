@@ -10521,6 +10521,19 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val ShowGroupTabs: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Action.ShowGroupTabs
+
+            @androidx.compose.runtime.Composable
+            public fun ShowGroupTabs(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Action.ShowGroupTabs
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Action.ShowGroupTabs,
+                        *args,
+                    )
+
             public val SearchNodes: String
                 get() = YumeLocaleManager.activeStrings.Proxy.Action.SearchNodes
 

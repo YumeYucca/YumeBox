@@ -158,6 +158,7 @@ data class FeatureSettingsBackup(
 @Serializable
 data class ProxyDisplaySettingsBackup(
     val sortMode: ProxySortMode = ProxySortMode.DEFAULT,
+    val showGroupTabs: Boolean = true,
     val displayMode: ProxyDisplayMode = ProxyDisplayMode.SINGLE_DETAILED,
     val proxyMode: TunnelState.Mode = TunnelState.Mode.Rule,
     val sheetHeightFraction: Float = PROXY_SHEET_HEIGHT_FRACTION_DEFAULT,

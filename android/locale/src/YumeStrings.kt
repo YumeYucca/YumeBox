@@ -1446,6 +1446,7 @@ public data class YumeStrings_Proxy_Action(
     public val Panel: String,
     public val Test: String,
     public val Sort: String,
+    public val ShowGroupTabs: String,
     public val SearchNodes: String,
     public val LocateSelection: String,
     public val More: String,

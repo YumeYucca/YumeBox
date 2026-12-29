@@ -108,6 +108,7 @@ private fun ProxyPageShell(
     val proxyViewModel = koinViewModel<ProxyViewModel>()
     val proxyGroups by proxyViewModel.groupsFlow.collectAsState()
     val sortMode by proxyViewModel.sortModeFlow.collectAsState()
+    val showGroupTabs by proxyViewModel.showGroupTabsFlow.collectAsState()
     val uiSelectedGroupName by proxyViewModel.selectedGroupNameFlow.collectAsState()
     val delayTestProgress =
         remember(proxyViewModel) { mutableStateOf(proxyViewModel.delayTestProgressFlow.value) }
@@ -128,6 +129,7 @@ private fun ProxyPageShell(
             isActive = isActive,
             proxyViewModel = proxyViewModel,
             visibleProxyGroups = proxyGroups,
+            showGroupTabs = showGroupTabs,
             selectionController = selectionController,
         )
     val search = rememberPageSearchState()
@@ -192,6 +194,8 @@ private fun ProxyPageShell(
                         scrollBehavior = scrollBehavior,
                         sortMode = sortMode,
                         onSortSelected = proxyViewModel::setSortMode,
+                        showGroupTabs = showGroupTabs,
+                        onShowGroupTabsChange = proxyViewModel::setShowGroupTabs,
                         search = search,
                     )
                 }

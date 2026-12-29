@@ -119,6 +119,9 @@ class ProxyViewModel(
     internal val sortModeFlow: StateFlow<ProxySortMode>
         get() = sortMode
 
+    internal val showGroupTabsFlow: StateFlow<Boolean>
+        get() = proxyDisplaySettingsStore.showGroupTabs.state
+
     internal val selectedGroupNameFlow: StateFlow<String?>
         get() = _uiSelectedGroupName
 
@@ -260,6 +263,10 @@ class ProxyViewModel(
 
     fun setSortMode(mode: ProxySortMode) {
         proxyDisplaySettingsStore.sortMode.set(mode)
+    }
+
+    fun setShowGroupTabs(show: Boolean) {
+        proxyDisplaySettingsStore.showGroupTabs.set(show)
     }
 
     fun selectProxy(

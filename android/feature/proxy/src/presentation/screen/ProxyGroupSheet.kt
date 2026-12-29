@@ -71,7 +71,8 @@ internal fun ProxyGroupSheet(
         remember(sections, activeGroupName) {
             sections.indexOfFirst { section -> section.groups.any { it.name == activeGroupName } }.coerceAtLeast(0)
         }
-    var selectedSection by rememberSaveable(activeGroupName, currentSection) { mutableIntStateOf(currentSection) }
+    var selectedSection by
+        rememberSaveable(activeGroupName, currentSection, sections.size) { mutableIntStateOf(currentSection) }
     val index = selectedSection.takeIf { it in sections.indices } ?: currentSection
     val activeSection = sections.getOrNull(index)
     val listState = rememberLazyListState()

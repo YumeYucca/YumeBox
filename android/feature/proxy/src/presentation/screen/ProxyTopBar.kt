@@ -44,6 +44,7 @@ import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
+import io.github.neoruaa.glasmio.ui.GlasmioMenuSeparator
 import io.github.yumeyucca.lucide.CloudDownload
 import io.github.yumeyucca.lucide.ListFilter
 import io.github.yumeyucca.lucide.Lucide
@@ -57,6 +58,8 @@ internal fun ProxyTopBar(
     scrollBehavior: AppScrollBehavior,
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
+    showGroupTabs: Boolean,
+    onShowGroupTabsChange: (Boolean) -> Unit,
     search: PageSearchState,
     providers: ProvidersViewModel?,
     searchEnabled: Boolean = true,
@@ -92,7 +95,8 @@ internal fun ProxyTopBar(
                                 GlasmioMenu(
                                     expanded = sortExpanded,
                                     onExpandedChange = { sortExpanded = it },
-                                    itemCount = ProxySortModes.size,
+                                    itemCount = ProxySortModes.size + 1,
+                                    separatorCount = 1,
                                     menuAnchorState = sortAnchor,
                                     expandFromAnchor = Alignment.End,
                                     externalAnchorBounds = sortAnchor.liveBounds,
@@ -109,6 +113,16 @@ internal fun ProxyTopBar(
                                             backdrop = menuBackdrop,
                                         )
                                     }
+                                    GlasmioMenuSeparator()
+                                    GlasmioMenuItem(
+                                        title = YumeTxt.Proxy.Action.ShowGroupTabs,
+                                        onClick = {
+                                            onShowGroupTabsChange(!showGroupTabs)
+                                            close()
+                                        },
+                                        checked = showGroupTabs,
+                                        backdrop = menuBackdrop,
+                                    )
                                 }
                             }
                         },

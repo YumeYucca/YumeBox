@@ -38,12 +38,26 @@ import com.github.yumeyucca.yumebox.presentation.util.rememberSavedListState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import com.github.yumeyucca.yumebox.runtime.client.ProxyGroupSyncSource
 
-/** One titled block of the group picker: policies first, node groups second. */
+/** The picker shows tabs only when it has more than one section. */
 @Stable
 internal data class ProxyGroupSection(
     val title: String,
     val groups: List<ProxyGroupInfo>,
 )
+
+internal fun proxyGroupSections(
+    groups: List<ProxyGroupInfo>,
+    showGroupTabs: Boolean,
+): List<ProxyGroupSection> {
+    if (groups.isEmpty()) return emptyList()
+    if (!showGroupTabs) return listOf(ProxyGroupSection(YumeTxt.Proxy.Group.Title, groups))
+
+    val (policies, nodeGroups) = groups.partition { group -> group.proxies.any { it.isProxyGroup } }
+    return buildList {
+        if (policies.isNotEmpty()) add(ProxyGroupSection(YumeTxt.Proxy.Tab.Policy, policies))
+        if (nodeGroups.isNotEmpty()) add(ProxyGroupSection(YumeTxt.Proxy.Tab.NodeGroups, nodeGroups))
+    }
+}
 
 /**
  * 代理页的全部非渲染状态。
@@ -93,6 +107,7 @@ internal fun rememberProxyPageState(
     isActive: Boolean,
     proxyViewModel: ProxyViewModel,
     visibleProxyGroups: List<ProxyGroupInfo>,
+    showGroupTabs: Boolean,
     selectionController: SelectedGroupController,
 ): ProxyPageState {
     val groups =
@@ -100,14 +115,7 @@ internal fun rememberProxyPageState(
             visibleProxyGroups.filter { group -> group.proxies.isNotEmpty() }.ifEmpty { visibleProxyGroups }
         }
     val activeGroup = rememberActiveProxyGroup(groups, selectionController)
-    val sections =
-        remember(groups) {
-            val (policies, nodeGroups) = groups.partition { group -> group.proxies.any { it.isProxyGroup } }
-            buildList {
-                if (policies.isNotEmpty()) add(ProxyGroupSection(YumeTxt.Proxy.Tab.Policy, policies))
-                if (nodeGroups.isNotEmpty()) add(ProxyGroupSection(YumeTxt.Proxy.Tab.NodeGroups, nodeGroups))
-            }
-        }
+    val sections = remember(groups, showGroupTabs) { proxyGroupSections(groups, showGroupTabs) }
     val queryState = remember { mutableStateOf("") }
     val groupListState = rememberSavedListState("proxy-groups")
     val nodeListState = rememberSavedListState("proxy-nodes")

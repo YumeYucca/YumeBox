@@ -134,6 +134,7 @@ internal class BackupStoreAdapter(
             proxyDisplaySettings =
                 ProxyDisplaySettingsBackup(
                     sortMode = proxyDisplaySettings.sortMode.value,
+                    showGroupTabs = proxyDisplaySettings.showGroupTabs.value,
                     displayMode = proxyDisplaySettings.displayMode.value,
                     proxyMode = proxyDisplaySettings.proxyMode.value,
                     sheetHeightFraction = proxyDisplaySettings.sheetHeightFraction.value,
@@ -275,6 +276,7 @@ internal class BackupStoreAdapter(
         )
         refreshAfterRawStoreClear(
             proxyDisplaySettings.sortMode,
+            proxyDisplaySettings.showGroupTabs,
             proxyDisplaySettings.displayMode,
             proxyDisplaySettings.proxyMode,
             proxyDisplaySettings.sheetHeightFraction,
@@ -383,6 +385,7 @@ internal class BackupStoreAdapter(
 
     private fun applyProxyDisplaySettings(value: ProxyDisplaySettingsBackup) {
         proxyDisplaySettings.sortMode.set(value.sortMode)
+        proxyDisplaySettings.showGroupTabs.set(value.showGroupTabs)
         proxyDisplaySettings.displayMode.set(value.displayMode)
         proxyDisplaySettings.proxyMode.set(value.proxyMode)
         proxyDisplaySettings.sheetHeightFraction.set(value.sheetHeightFraction)
