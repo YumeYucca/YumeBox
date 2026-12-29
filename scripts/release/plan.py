@@ -12,12 +12,20 @@ from version import current
 
 
 CODE_SIGNING_POLICY = '[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)'
+
+
+def download_description(channel):
+    return (
+        '## Description\n'
+        "**Don't waste time digging through release assets. The "
+        f'[{channel.capitalize()} download page](https://yumebox.yumeyuka.moe/en/download?channel={channel}) '
+        'automatically recommends the right installer for your device.**'
+    )
+
+
 NIGHTLY_NOTES = (
     '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
-    '## Description\n'
-    "**Don't waste time digging through release assets. The "
-    '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
-    'automatically recommends the right installer for your device.**'
+    f'{download_description("nightly")}'
     '\n\n_Nightly builds may be unstable. Use with caution._'
     f'\n\n{CODE_SIGNING_POLICY}'
 )
@@ -35,12 +43,11 @@ def check_stable_upgrade(version, tag, previous_code=None):
 def stable_download_links(tag):
     site = 'https://yumebox.yumeyuka.moe'
     return [
-        '## 下载 / Downloads', '',
-        f'下载 {tag} 请展开本页底部的 Assets。'
-        f'[最新稳定版]({site}/download?channel=stable) · [文档]({site}/introduction)', '',
-        f'For {tag}, expand Assets at the bottom of this release. '
-        f'[Latest stable]({site}/en/download?channel=stable) · [Documentation]({site}/en/introduction)',
+        download_description('stable'), '',
+        f'_For {tag}, expand Assets below if the download page shows a newer version._',
         '', CODE_SIGNING_POLICY,
+        '', f'[最新稳定版]({site}/download?channel=stable) · [中文文档]({site}/introduction) · '
+        f'[Documentation]({site}/en/introduction)',
     ]
 
 

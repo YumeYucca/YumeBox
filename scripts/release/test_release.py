@@ -184,13 +184,21 @@ class ReleaseTest(unittest.TestCase):
                 preview = report(v)
                 self.assertIn(f'{total} assets', preview)
                 notes = report(v, links=True)
+                self.assertTrue(notes.startswith(
+                    '## Description\n'
+                    "**Don't waste time digging through release assets. The "
+                    '[Stable download page](https://yumebox.yumeyuka.moe/en/download?channel=stable) '
+                    'automatically recommends the right installer for your device.**\n\n'
+                ))
+                self.assertNotIn('Nightly', notes)
+                self.assertNotIn('channel=nightly', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/download?channel=stable)', notes)
-                self.assertIn('(https://yumebox.yumeyuka.moe/en/download?channel=stable)', notes)
+                self.assertEqual(notes.count('/en/download?channel=stable'), 1)
                 self.assertNotIn('tag=', notes)
                 self.assertIn(f'For {release_tag(v)}, expand Assets', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/introduction)', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/en/introduction)', notes)
-                self.assertIn('[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)', notes)
+                self.assertEqual(notes.count('[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)'), 1)
                 for name in names + SIGNATURE_FILES:
                     self.assertIn(f'\n{name}\n', preview)
                     if name.startswith('YumeBox-'):
