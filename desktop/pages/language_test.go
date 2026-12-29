@@ -225,16 +225,14 @@ func TestWebSettingsNavigation(t *testing.T) {
 				}
 			}
 			var toggle, address, secret ui.Rect
-			for _, node := range v.Access().Nodes {
-				b := node.Bounds
-				rect := ui.Rect{X: float32(b.X), Y: float32(b.Y), W: float32(b.W), H: float32(b.H)}
+			for _, node := range v.AccessAll() {
 				switch {
-				case node.Role == ui.RoleSwitch && node.Label == tr("连接控制器"):
-					toggle = rect
-				case node.Role == ui.RoleTextField && node.Label == tr("控制器地址"):
-					address = rect
-				case node.Role == ui.RoleTextField && node.Label == tr("访问密钥"):
-					secret = rect
+				case node.Role == ui.RoleSwitch && node.Name == tr("连接控制器"):
+					toggle = node.UnclippedBounds
+				case node.Role == ui.RoleTextField && node.Name == tr("控制器地址"):
+					address = node.UnclippedBounds
+				case node.Role == ui.RoleTextField && node.Name == tr("访问密钥"):
+					secret = node.UnclippedBounds
 				}
 			}
 			if toggle.W == 0 || toggle.Y+toggle.H >= address.Y || address.Y+address.H >= secret.Y ||

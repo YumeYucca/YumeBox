@@ -180,10 +180,10 @@ func TestRouterUsesLocalService(t *testing.T) {
 
 func clickSetting(t *testing.T, v *ui.Tester, name string) {
 	t.Helper()
-	for _, node := range v.Access().Nodes {
-		if node.Role != ui.RoleText && node.Label == name {
+	for _, node := range v.AccessAll() {
+		if node.Role != ui.RoleText && node.Name == name && !node.Offscreen {
 			b := node.Bounds
-			v.ClickAt(ui.Point{X: float32(b.X + b.W/2), Y: float32(b.Y + b.H/2)})
+			v.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 			v.Advance(100 * time.Millisecond)
 			return
 		}
@@ -313,19 +313,19 @@ func TestRouterTunnelSettings(t *testing.T) {
 	for _, width := range []float32{320, 369, 390, 412, 499, 500, 768, 879, 880, 1024, 1440, 1961} {
 		v.Resize(width, 3000)
 		v.Advance(time.Second)
-		var right [2]float64
+		var right [2]float32
 		var columns [2]int
 		count := 0
-		for _, node := range v.Access().Nodes {
+		for _, node := range v.AccessAll() {
 			if node.Role == ui.RoleText {
 				continue
 			}
-			switch node.Label {
+			switch node.Name {
 			case "监听地址", "自动重定向", "自动检测出口接口", "包含接口", "排除接口", "启用透明代理", "虚拟网卡 (TUN)", "自动路由", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由",
 				"局域网访问", "混合端口", "HTTP 端口", "SOCKS 端口", "TCP 模式", "UDP 模式", "TProxy 端口", "Redirect 端口",
 				"路由器本机", "局域网设备", "IPv6":
-				label, _ := v.Find(node.Label)
-				b := node.Bounds
+				label, _ := v.Find(node.Name)
+				b := node.UnclippedBounds
 				col := 0
 				if width >= 880 && label.X > width/2 {
 					col = 1
@@ -334,9 +334,9 @@ func TestRouterTunnelSettings(t *testing.T) {
 					right[col] = b.X + b.W
 				}
 				columns[col]++
-				if math.Abs(b.X+b.W-right[col]) > 1 || b.X < float64(label.X+label.W)+9 ||
-					b.X+b.W > float64(width) || (width >= 880 && col == 0 && b.X+b.W >= float64(width)/2) {
-					t.Fatalf("width %v: %s label %+v, field %+v", width, node.Label, label, b)
+				if math.Abs(float64(b.X+b.W-right[col])) > 1 || b.X < label.X+label.W+9 ||
+					b.X+b.W > width || (width >= 880 && col == 0 && b.X+b.W >= width/2) {
+					t.Fatalf("width %v: %s label %+v, field %+v", width, node.Name, label, b)
 				}
 				count++
 			}

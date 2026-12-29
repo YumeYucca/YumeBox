@@ -119,7 +119,7 @@ def optimize_fragment_shader(path):
     source = path.read_text(encoding='utf8')
     # Keep the primitive IDs, coverage math and shader entry points in sync
     # with the pinned MyGo renderer. Check before replacing repeated calls.
-    if hashlib.sha256(source.encode()).hexdigest() != 'cbbb06010005b833c43768f2fc2ee98c1a93789c2d72f9e2afa85453b24d80ad':
+    if hashlib.sha256(source.encode()).hexdigest() != '8a044c9424bb8ae996401f77fc71d4156967b05af442347c782ea538e69656ce':
         raise ValueError('Review the MyGo fragment shader before updating the browser backend')
     start = source.index('// perspectiveCoverage is')
     end = source.index('float clipCoverage()', start)
@@ -146,7 +146,7 @@ def browser_module(work):
     """Patch just this build, leaving Desktop and the Go module cache untouched."""
     name = 'github.com/egoist/mygo'
     info = json.loads(subprocess.check_output(['go', 'mod', 'download', '-json', name], cwd=ROOT))
-    if info['Version'] != 'v1.0.0-beta.14':
+    if info['Version'] != 'v1.0.0-beta.18':
         raise ValueError('Review the MyGo surface hooks before updating the browser backend')
     module = work / 'mygo'
     # Module-cache directories are read-only on Linux. Create fresh writable
@@ -160,17 +160,16 @@ def browser_module(work):
     backend = module / 'internal/web'
     shutil.copyfile(ROOT / 'scripts/web/scale.go', backend / 'yumebox_scale.go')
     patch_backend(backend / 'surface.go', {
-        '"strconv"': '"strconv"\n\t"strings"',
         'type surface struct {': 'type surface struct {\n\tpacing frameScale',
         's.frame = js.FuncOf(func(js.Value, []js.Value) any {': '''s.pacing.android = strings.Contains(js.Global().Get("navigator").Get("userAgent").String(), "Android")
 	s.frame = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if s.pacing.android { s.pacing.observe(args[0].Float()) }''',
         'w.b.sync(s.drawFrame)': 'w.b.sync(s.drawFrame)\n\t\ts.pacing.waitingForInput = !s.pending',
-        '_, pressure := device(e)': '''switch kind {
+        '_, pressure, pressureKnown := device(e)': '''switch kind {
 	case platform.TouchDown: s.pacing.touches++
 	case platform.TouchUp, platform.TouchCancel: s.pacing.touches = max(0, s.pacing.touches-1)
 	}
-	_, pressure := device(e)''',
+	_, pressure, pressureKnown := device(e)''',
         'r.Get("height").Float(), devicePixelRatio()': 'r.Get("height").Float(), s.pacing.ratio(devicePixelRatio(), s.gl != nil)',
         # The existing ResizeObserver and window resize listener already
         # measure geometry. Only resample synchronously for a ratio change
