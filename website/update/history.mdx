@@ -10,13 +10,6 @@ icon: clock
 <Update label="待发布" tags={["功能更新","优化","修复"]} description="v1.1.0">
   YumeBox 1.1.0 首次推出 Windows、macOS 和 Linux 桌面客户端。路由器用户可以在 LuCI 中管理 YumeBox，已有 Mihomo 控制器的用户也可以直接使用 Web 面板。
 
-  ### 升级前请注意
-
-  - **Android** 移除了内置的「eBPF 监听器与中国大陆 IP 绕过」覆写。旧配置中的引用会被跳过。使用过该模板的用户，请在升级前检查监听器和绕过设置。
-  - **OpenWrt** 升级前请备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。仍在使用早期合并包的用户，请先按[安装指南](/guide/install#openwrt)迁移。
-  - **OpenWrt Nightly** 的内核包已从 `yumebox-mihomo-alpha` 更名为 `yumebox-kernel`。首次跨版本升级请同时更新 `yumebox` 和 `yumebox-kernel`。
-  - 已添加旧版 Nightly 软件源的 OpenWrt 24.10 用户，请重新运行一次添加软件源的命令，切换到对应架构的索引。25.12 和 SNAPSHOT 无需重加。
-
   ### Desktop
 
   - 可拖入 YAML 文件或添加订阅链接，支持使用 AGE 密钥打开加密配置。每份配置的下载资源保存在独立工作目录中。

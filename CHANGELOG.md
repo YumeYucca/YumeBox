@@ -2,13 +2,6 @@
 
 YumeBox 1.1.0 brings the first desktop apps for Windows, macOS and Linux, a LuCI dashboard for OpenWrt and a Web dashboard for existing Mihomo controllers.
 
-### Upgrade notes
-
-- The **Android** app no longer includes the “eBPF listener with mainland China IP bypass” override. Existing profiles skip it. If you used it, check your listener and bypass settings before upgrading.
-- Back up `/etc/config/yumebox` and `/etc/yumebox/` before upgrading **OpenWrt** packages. If you still use the old all-in-one package, follow the migration steps in the [installation guide](https://yumebox.yumeyuka.moe/en/guide/install#openwrt) first.
-- The **OpenWrt Nightly** core package was renamed from `yumebox-mihomo-alpha` to `yumebox-kernel`. Update `yumebox` and `yumebox-kernel` together.
-- If you added the old Nightly feed on OpenWrt 24.10, run the feed installer once more to select the index for your architecture. This step is unnecessary on 25.12 and SNAPSHOT.
-
 ### Desktop
 
 - Drag in a YAML file or add a subscription URL. Enter an AGE key to open an encrypted profile. Each profile keeps its own working directory for downloaded resources.

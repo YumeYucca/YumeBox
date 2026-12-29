@@ -10,13 +10,6 @@ icon: clock
 <Update label="リリース予定" tags={["機能更新","最適化","修正"]} description="v1.1.0">
   YumeBox 1.1.0 では、Windows、macOS、Linux 向けのデスクトップ版が初登場します。OpenWrt では LuCI から YumeBox を操作できます。既存の Mihomo コントローラーには Web ダッシュボードから接続できます。
 
-  ### 更新前の注意点
-
-  - **Android** で組み込みの「eBPF リスナーと中国本土 IP の除外」を削除しました。既存のプロファイルではこの上書きがスキップされます。使用していた場合は更新前にリスナーと除外設定をご確認ください。
-  - **OpenWrt** では、更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップしてください。旧一体型パッケージをお使いの場合は、先に[インストールガイド](/ja/guide/install#openwrt)の移行手順に従ってください。
-  - **OpenWrt Nightly** のコアパッケージ名が `yumebox-mihomo-alpha` から `yumebox-kernel` に変わりました。初回は `yumebox` と `yumebox-kernel` を一緒に更新してください。
-  - OpenWrt 24.10 で旧 Nightly フィードを登録した場合は、登録コマンドをもう一度実行してアーキテクチャ別のインデックスに切り替えてください。25.12 と SNAPSHOT では不要です。
-
   ### Desktop
 
   - YAML ファイルをドラッグするか、サブスクリプションの URL を追加できます。暗号化されたプロファイルは AGE 鍵で開けます。ダウンロードしたリソースはプロファイルごとに別の作業ディレクトリに保存されます。
