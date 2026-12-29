@@ -27,10 +27,22 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
 
 <YumeHome
   locale="ru"
   copy={{
+    install: "Быстрая установка",
+    installGuide: "Инструкция по установке",
+    apk: "Скачать APK для Android",
+    android: "Требуется Android 13 или новее на устройстве ARM64. Откройте APK и следуйте инструкциям.",
+    manual: "Скачать установщик для Windows",
+    windows: "Запустите EXE для x64 или ARM64 либо выполните команду в PowerShell для установки текущему пользователю.",
+    linux: "Выполните команду в терминале от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage с учётом дистрибутива и архитектуры.",
+    stableNote: "Скрипты устанавливают только стабильные версии. Если для вашей системы такой версии ещё нет, скачайте вручную ",
+    nightly: "сборку Nightly",
+    noteEnd: ".",
     hero: ["Быстрый прокси.","Чистый дизайн."],
     heroLead: "Прокси-клиенты с открытым кодом для Android и компьютеров, отдельная веб-панель и пакеты для роутеров с OpenWrt и LuCI.",
     docs: "Документация",
@@ -72,4 +84,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
       points: ["Поиск по домену, процессу или цепочке прокси","Активные и закрытые соединения","Сравнение задержки и смена прокси в группе"],
     },
   ]}
-/>
+>
+  <div data-platform="windows">
+    <InstallWindows />
+  </div>
+  <div data-platform="linux">
+    <InstallUnix />
+  </div>
+</YumeHome>

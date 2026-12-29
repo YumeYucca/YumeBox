@@ -27,10 +27,22 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
 
 <YumeHome
   locale="en"
   copy={{
+    install: "Quick install",
+    installGuide: "Installation guide",
+    apk: "Download Android APK",
+    android: "Requires Android 13 or later on ARM64. Open the downloaded APK and follow the prompts.",
+    manual: "Download the Windows installer",
+    windows: "Run the x64 or ARM64 EXE for your system, or use PowerShell to install for the current user.",
+    linux: "Run this in a terminal as a regular user. The script selects a DEB, RPM or AppImage for your distribution and architecture.",
+    stableNote: "The scripts install stable releases only. If your platform has no stable build yet, manually download a ",
+    nightly: "Nightly build",
+    noteEnd: ".",
     hero: ["High performance.","Clean design."],
     heroLead: "Open-source proxy clients for Android and desktop, a standalone Web dashboard, and OpenWrt router packages with LuCI integration.",
     docs: "Read the docs",
@@ -72,4 +84,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
       points: ["Search by domain, process or proxy chain","Inspect active and closed connections","Compare latency and switch proxies in a group"],
     },
   ]}
-/>
+>
+  <div data-platform="windows">
+    <InstallWindows />
+  </div>
+  <div data-platform="linux">
+    <InstallUnix />
+  </div>
+</YumeHome>

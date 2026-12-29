@@ -17,6 +17,35 @@
 
 Нативный интерфейс YumeBox для Windows, macOS и Linux создан с помощью [MyGo](https://github.com/egoist/mygo). Приложение вошло в каталог [Awesome MyGo](https://awesomemygo.dev/apps/yumebox).
 
+## Быстрая установка
+
+Скрипты устанавливают только стабильные версии. Если для вашей системы такой версии ещё нет, скачайте вручную [сборку Nightly](https://yumebox.yumeyuka.moe/ru/guide/download?channel=nightly).
+
+### Android
+
+[Скачать APK для Android](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+
+Требуется Android 13 или новее на устройстве ARM64. Откройте APK и следуйте инструкциям.
+
+### Windows
+
+[Скачать установщик для Windows](https://yumebox.yumeyuka.moe/ru/guide/download#windows)
+
+Запустите EXE для x64 или ARM64 либо выполните команду в PowerShell для установки текущему пользователю.
+
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
+
+### Linux
+
+Выполните команду в терминале от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage с учётом дистрибутива и архитектуры.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
 ## Спонсоры
 
 Благодарим **Fengdu API Hub** за предоставление проекту токенов для работы с ИИ! **Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)

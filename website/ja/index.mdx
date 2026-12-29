@@ -27,10 +27,22 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
 
 <YumeHome
   locale="ja"
   copy={{
+    install: "インストール方法",
+    installGuide: "インストールガイド",
+    apk: "Android APK をダウンロード",
+    android: "Android 13 以降の ARM64 端末が必要です。ダウンロードした APK を開き、画面の指示に従ってください。",
+    manual: "Windows 版を手動でダウンロード",
+    windows: "お使いの環境に合う x64 または ARM64 の EXE を実行します。PowerShell から現在のユーザー向けにインストールすることもできます。",
+    linux: "一般ユーザーでターミナルを開き、次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動で選択します。",
+    stableNote: "スクリプトは安定版のみをインストールします。安定版がまだない場合は、",
+    nightly: "Nightly 版",
+    noteEnd: "を手動でダウンロードしてください。",
     hero: ["高性能なプロキシを","美しい UI で。"],
     heroLead: "Android とデスクトップ向けのオープンソースプロキシクライアントです。独立した Web ダッシュボードと LuCI 対応の OpenWrt 用パッケージもあります。",
     docs: "ドキュメント",
@@ -72,4 +84,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
       points: ["ドメイン、プロセス、経路で検索","接続中の通信と終了した通信を表示","遅延を比べて接続先を変更"],
     },
   ]}
-/>
+>
+  <div data-platform="windows">
+    <InstallWindows />
+  </div>
+  <div data-platform="linux">
+    <InstallUnix />
+  </div>
+</YumeHome>

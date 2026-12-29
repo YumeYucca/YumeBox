@@ -17,6 +17,35 @@
 
 YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、macOS 和 Linux 的原生界面，已被 [Awesome MyGo](https://awesomemygo.dev/apps/yumebox) 收录。
 
+## 快速安装
+
+脚本只安装稳定版。如果你的平台还没有稳定版，可手动下载[Nightly 测试版](https://yumebox.yumeyuka.moe/guide/download?channel=nightly)。
+
+### Android
+
+[下载 Android APK](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+
+需要 Android 13 或更高版本及 ARM64 设备。下载后打开 APK，按提示安装。
+
+### Windows
+
+[手动下载 Windows 安装包](https://yumebox.yumeyuka.moe/guide/download#windows)
+
+按系统架构选择 x64 或 ARM64 的 EXE，双击安装。也可以在 PowerShell 中运行以下命令，为当前用户安装。
+
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
+
+### Linux
+
+用普通用户打开终端，运行以下命令。脚本会按发行版和架构选择 DEB、RPM 或 AppImage。
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
 ## 赞助商
 
 感谢 **Fengdu API Hub** 为本项目赞助 AI Token 额度！**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)

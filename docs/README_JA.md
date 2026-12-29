@@ -17,6 +17,35 @@
 
 YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [MyGo](https://github.com/egoist/mygo) を使用しています。[Awesome MyGo](https://awesomemygo.dev/apps/yumebox) でも紹介されています。
 
+## インストール方法
+
+スクリプトは安定版のみをインストールします。安定版がまだない場合は、[Nightly 版](https://yumebox.yumeyuka.moe/ja/guide/download?channel=nightly)を手動でダウンロードしてください。
+
+### Android
+
+[Android APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+
+Android 13 以降の ARM64 端末が必要です。ダウンロードした APK を開き、画面の指示に従ってください。
+
+### Windows
+
+[Windows 版を手動でダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)
+
+お使いの環境に合う x64 または ARM64 の EXE を実行します。PowerShell から現在のユーザー向けにインストールすることもできます。
+
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
+
+### Linux
+
+一般ユーザーでターミナルを開き、次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動で選択します。
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
 ## スポンサー
 
 本プロジェクトに AI トークンの利用枠をご提供いただいた **Fengdu API Hub** に感謝します！**今すぐ試す →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)

@@ -4,8 +4,10 @@ import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { ParticleMorph } from "/snippets/ParticleMorph.jsx";
 import { AppShowcase } from "/snippets/AppShowcase.jsx";
 
-export const YumeHome = ({ locale, copy, features }) => {
+export const YumeHome = ({ locale, copy, features, children }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
+  const packages = base + "/guide/download";
+  const snippets = Array.isArray(children) ? children : [children];
   const systems = [
     { id: "windows", name: "Windows", icon: "windows" },
     { id: "macos", name: "macOS", icon: "apple" },
@@ -54,6 +56,39 @@ export const YumeHome = ({ locale, copy, features }) => {
             ))}
           </nav>
         </div>
+
+        <section className="wrapper quick-install" id="install" aria-labelledby="install-title">
+          <div className="install-heading">
+            <h2 id="install-title">{copy.install}</h2>
+            <a href={base + "/guide/install"}>{copy.installGuide} <HomeIcon name="external" size={16} /></a>
+          </div>
+          <p className="install-note">{copy.stableNote}<a href={packages + "?channel=nightly"}>{copy.nightly}</a>{copy.noteEnd}</p>
+          <article>
+            <h3><HomeIcon name="phone" />Android</h3>
+            <div>
+              <a href="https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&amp;platform=android&amp;arch=arm64&amp;format=apk&amp;output=redirect">
+                <HomeIcon name="download" size={16} />{copy.apk}
+              </a>
+              <p>{copy.android}</p>
+            </div>
+          </article>
+          {snippets.map(section => {
+            const os = section?.props?.["data-platform"];
+            if (os !== "windows" && os !== "linux") return null;
+            return (
+              <article key={os}>
+                <h3><HomeIcon name={os} />{os === "windows" ? "Windows" : "Linux"}</h3>
+                <div>
+                  {os === "windows" && (
+                    <a href={packages + "#windows"}><HomeIcon name="download" size={16} />{copy.manual}</a>
+                  )}
+                  <p>{copy[os]}</p>
+                  {section.props.children}
+                </div>
+              </article>
+            );
+          })}
+        </section>
 
         {/* The app */}
         <section className="wrapper section-head">

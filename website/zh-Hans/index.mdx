@@ -27,10 +27,22 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
 
 <YumeHome
   locale="zh-Hans"
   copy={{
+    install: "快速安装",
+    installGuide: "安装指南",
+    apk: "下载 Android APK",
+    android: "需要 Android 13 或更高版本及 ARM64 设备。下载后打开 APK，按提示安装。",
+    manual: "手动下载 Windows 安装包",
+    windows: "按系统架构选择 x64 或 ARM64 的 EXE，双击安装。也可以在 PowerShell 中运行以下命令，为当前用户安装。",
+    linux: "用普通用户打开终端，运行以下命令。脚本会按发行版和架构选择 DEB、RPM 或 AppImage。",
+    stableNote: "脚本只安装稳定版。如果你的平台还没有稳定版，可手动下载",
+    nightly: "Nightly 测试版",
+    noteEnd: "。",
     hero: ["高性能代理客户端，","也可以很好看"],
     heroLead: "YumeBox 是一款开源代理客户端，支持 Android 和桌面系统，也提供独立 Web 面板和 OpenWrt / LuCI 路由器软件包。",
     docs: "阅读文档",
@@ -72,4 +84,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
       points: ["搜索域名、进程或代理链路","查看活动和已关闭的连接","对比节点延迟"],
     },
   ]}
-/>
+>
+  <div data-platform="windows">
+    <InstallWindows />
+  </div>
+  <div data-platform="linux">
+    <InstallUnix />
+  </div>
+</YumeHome>
