@@ -23,64 +23,64 @@ YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [My
 
 ## インストール方法
 
-- ### Android
+### Android
 
-  Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)し、開いてインストールします。
+Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)し、開いてインストールします。
 
-- ### Windows
+### Windows
 
-  **手動でインストール**　[x64 または ARM64 用のパッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)し、EXE を実行します。ポータブル版は ZIP をすべて展開します。
+**手動でインストール**　[x64 または ARM64 用のパッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)し、EXE を実行します。ポータブル版は ZIP をすべて展開します。
 
-  **または PowerShell でインストール**　次のコマンドを実行すると、現在のユーザー向けにインストールされます。
+**または PowerShell でインストール**　次のコマンドを実行すると、現在のユーザー向けにインストールされます。
 
-  ```powershell
-  irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
-  ```
+```powershell
+irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+```
 
-- ### macOS
+### macOS
 
-  **手動でインストール**　[Apple シリコンまたは Intel 用の DMG をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#macos)して開き、YumeBox を「アプリケーション」にドラッグします。
+**手動でインストール**　[Apple シリコンまたは Intel 用の DMG をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#macos)して開き、YumeBox を「アプリケーション」にドラッグします。
 
-  **またはターミナルでインストール**　Mac に合った PKG を自動で選択し、`/Applications` にインストールします。
+**またはターミナルでインストール**　Mac に合った PKG を自動で選択し、`/Applications` にインストールします。
 
-  ```sh
-  installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-    sh -c "$installer" yumebox-install
-  ```
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
 
-  macOS 用パッケージは Apple の公証を受けていません。
+macOS 用パッケージは Apple の公証を受けていません。
 
-- ### Linux
+### Linux
 
-  **スクリプトでインストール**　一般ユーザーで次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動選択します。
+**スクリプトでインストール**　一般ユーザーで次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動選択します。
 
-  ```sh
-  installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-    sh -c "$installer" yumebox-install
-  ```
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
 
-  **または手動でインストール**　[x64 または ARM64 用の Linux パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)します。
+**または手動でインストール**　[x64 または ARM64 用の Linux パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)します。
 
-- ### OpenWrt
+### OpenWrt
 
-  24.10、25.12、SNAPSHOT に対応しています。インストール後は LuCI の「サービス → YumeBox」から起動します。
+24.10、25.12、SNAPSHOT に対応しています。インストール後は LuCI の「サービス → YumeBox」から起動します。
 
-  **SSH でインストール**　ルーターに `root` としてログインし、次のコマンドを実行します。フィードは追加されません。
+**SSH でインストール**　ルーターに `root` としてログインし、次のコマンドを実行します。フィードは追加されません。
 
-  ```sh
-  installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-    ash -c "$installer" yumebox-install --archive
-  ```
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
 
-  **または手動でインストール**　[ファームウェアと CPU に合うアーカイブをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)し、[オフラインインストールの手順](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt)に従ってください。
+**または手動でインストール**　[ファームウェアと CPU に合うアーカイブをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)し、[オフラインインストールの手順](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt)に従ってください。
 
-  署名付きフィードを使う場合は上のコマンドの `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
+署名付きフィードを使う場合は上のコマンドの `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
 
-- ### Web
+### Web
 
-  [Web ダッシュボードを開く](https://yumeyucca.github.io/YumeBox/webpage/) · [セルフホスト用 ZIP をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#web)
+[Web ダッシュボードを開く](https://yumeyucca.github.io/YumeBox/webpage/) · [セルフホスト用 ZIP をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#web)
 
-  ブラウザーから起動済みの Mihomo コントローラーに接続します。クライアントのインストールは不要です。
+ブラウザーから起動済みの Mihomo コントローラーに接続します。クライアントのインストールは不要です。
 
 ## インストール方法
 
