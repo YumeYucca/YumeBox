@@ -27,32 +27,10 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
-import InstallWindows from "/snippets/InstallWindows.mdx";
-import InstallUnix from "/snippets/InstallUnix.mdx";
-import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <YumeHome
   locale="ru"
   copy={{
-    install: "Быстрая установка",
-    installGuide: "Инструкция по установке",
-    apk: "Скачать APK для Android",
-    android: "Требуется Android 13 или новее на устройстве ARM64. Откройте APK и следуйте инструкциям.",
-    manual: "Скачать установщик для Windows",
-    windows: "Выберите x64 или ARM64. Запустите EXE или распакуйте переносную версию из ZIP.",
-    macos: "Откройте DMG для Apple silicon или Intel и перетащите YumeBox в «Программы». Пакеты не прошли нотариальное заверение Apple.",
-    linux: "На x64 и ARM64 выполните команду от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage для вашего дистрибутива.",
-    openwrt: "Выберите архив для своей архитектуры и прошивки (24.10, 25.12 или SNAPSHOT). После установки откройте «Службы → YumeBox» в LuCI.",
-    web: "Подключитесь к работающему контроллеру Mihomo в браузере. Устанавливать клиент не нужно.",
-    macDownload: "Скачать для macOS",
-    linuxDownload: "Скачать для Linux",
-    routerDownload: "Скачать пакеты OpenWrt",
-    webOpen: "Открыть веб-панель",
-    webZip: "Скачать ZIP для своего сервера",
-    winScript: "Выполните эту команду в PowerShell для установки от имени текущего пользователя.",
-    macScript: "Запустите команду в Терминале. Скрипт выберет PKG для вашего Mac и установит приложение в /Applications.",
-    routerScript: "Подключитесь к маршрутизатору по SSH как root. Команда установит пакеты без добавления репозитория.",
-    feed: "Для обновления из подписанного репозитория замените --archive на --feed-only, затем установите luci-app-yumebox в LuCI.",
     hero: ["Быстрый прокси.","Чистый дизайн."],
     heroLead: "Прокси-клиенты с открытым кодом для Android и компьютеров, отдельная веб-панель и пакеты для роутеров с OpenWrt и LuCI.",
     docs: "Документация",
@@ -94,17 +72,4 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
       points: ["Поиск по домену, процессу или цепочке прокси","Активные и закрытые соединения","Сравнение задержки и смена прокси в группе"],
     },
   ]}
->
-  <div data-platform="windows">
-    <InstallWindows />
-  </div>
-  <div data-platform="macos">
-    <InstallUnix />
-  </div>
-  <div data-platform="linux">
-    <InstallUnix />
-  </div>
-  <div data-platform="openwrt">
-    <InstallOpenWrt />
-  </div>
-</YumeHome>
+/>

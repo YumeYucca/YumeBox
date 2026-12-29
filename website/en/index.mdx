@@ -27,32 +27,10 @@ mode: custom
 ---
 
 import { YumeHome } from "/snippets/YumeHome.jsx";
-import InstallWindows from "/snippets/InstallWindows.mdx";
-import InstallUnix from "/snippets/InstallUnix.mdx";
-import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <YumeHome
   locale="en"
   copy={{
-    install: "Quick install",
-    installGuide: "Installation guide",
-    apk: "Download Android APK",
-    android: "Requires Android 13 or later on ARM64. Open the downloaded APK and follow the prompts.",
-    manual: "Download the Windows installer",
-    windows: "Choose x64 or ARM64. Run the EXE or extract the portable ZIP.",
-    macos: "Choose the DMG for Apple silicon or Intel, open it and drag YumeBox into Applications. The packages are not notarized by Apple.",
-    linux: "On x64 and ARM64, run this as a regular user. The script selects a DEB, RPM or AppImage for your distribution.",
-    openwrt: "Choose the archive for your CPU and firmware (24.10, 25.12 or SNAPSHOT). After installation, open Services → YumeBox in LuCI.",
-    web: "Connect to an existing Mihomo controller in your browser. No client installation is required.",
-    macDownload: "Download for macOS",
-    linuxDownload: "Download for Linux",
-    routerDownload: "Download OpenWrt packages",
-    webOpen: "Open the Web dashboard",
-    webZip: "Download the ZIP to self-host",
-    winScript: "Run this in PowerShell to install for the current user.",
-    macScript: "Run this in Terminal to install the PKG for your Mac in /Applications.",
-    routerScript: "Connect to the router over SSH as root. This command installs the standalone packages without adding a feed.",
-    feed: "For updates from a signed feed, replace --archive with --feed-only, then install luci-app-yumebox in LuCI.",
     hero: ["High performance.","Clean design."],
     heroLead: "Open-source proxy clients for Android and desktop, a standalone Web dashboard, and OpenWrt router packages with LuCI integration.",
     docs: "Read the docs",
@@ -94,17 +72,4 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
       points: ["Search by domain, process or proxy chain","Inspect active and closed connections","Compare latency and switch proxies in a group"],
     },
   ]}
->
-  <div data-platform="windows">
-    <InstallWindows />
-  </div>
-  <div data-platform="macos">
-    <InstallUnix />
-  </div>
-  <div data-platform="linux">
-    <InstallUnix />
-  </div>
-  <div data-platform="openwrt">
-    <InstallOpenWrt />
-  </div>
-</YumeHome>
+/>
