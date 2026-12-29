@@ -6,6 +6,12 @@ on:
       version:
         type: string
         required: true
+      release_tag:
+        type: string
+        required: true
+      release_title:
+        type: string
+        required: true
       build_aur:
         type: boolean
         default: false
@@ -33,7 +39,7 @@ jobs:
     env:
       YUME_VERSION: ${{ inputs.version }}
       CHANNEL: ${{ fromJSON(inputs.version).channel }}
-      TAG: v${{ fromJSON(inputs.version).name }}
+      TAG: ${{ inputs.release_tag }}
       OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -221,6 +227,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
         run: bash scripts/release/publish.sh
       - uses: actions/upload-artifact@v7.0.2
         id: catalog
@@ -242,7 +249,7 @@ jobs:
       - name: Verify Latest and public update downloads
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ fromJSON(inputs.version).name }}
+          TAG: ${{ inputs.release_tag }}
           HASHES: ${{ needs.publish.outputs.downloads }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" |

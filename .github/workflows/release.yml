@@ -9,6 +9,12 @@ on:
         options: [plan, stable]
         default: plan
         required: true
+      release_tag:
+        description: Release tag (vX.Y.Z from product.properties, required for stable)
+        type: string
+      release_title:
+        description: Release title (required for stable)
+        type: string
 
 concurrency:
   group: ${{ inputs.channel == 'plan' && 'release-plan' || 'stable-release' }}
@@ -20,7 +26,7 @@ permissions:
 
 jobs:
   plan:
-    if: inputs.channel == 'plan'
+    name: Check release details
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -28,18 +34,37 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Preview the stable release without building or publishing
+      - name: Validate inputs and preview the stable release
+        shell: bash
         env:
+          CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
           OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
         run: |
-          python3 scripts/version.py --ci --channel stable |
-            python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
+          if [[ $CHANNEL == stable && ( -z $RELEASE_TAG || ! $RELEASE_TITLE =~ [^[:space:]] ) ]]; then
+            echo '::error::Enter both a release tag and a release title to publish stable.'
+            exit 1
+          fi
+          if [[ $RELEASE_TITLE == *$'\n'* || $RELEASE_TITLE == *$'\r'* ]]; then
+            echo '::error::The release title must fit on one line.'
+            exit 1
+          fi
+          args=()
+          if [[ -n $RELEASE_TAG ]]; then args+=(--tag="$RELEASE_TAG"); fi
+          version=$(python3 scripts/version.py --ci --channel stable "${args[@]}")
+          if [[ -n $RELEASE_TITLE ]]; then
+            printf 'Release title\n\n    %s\n\n' "$RELEASE_TITLE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          python3 scripts/release/plan.py --stdin <<< "$version" >> "$GITHUB_STEP_SUMMARY"
 
   bot-api:
+    needs: plan
     if: inputs.channel == 'stable'
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 
   packages:
+    needs: plan
     if: inputs.channel == 'stable'
     name: Package all platforms
     uses: ./.github/workflows/reusable-package.yml
@@ -49,6 +74,7 @@ jobs:
     secrets: inherit
 
   web:
+    needs: plan
     if: inputs.channel == 'stable'
     uses: ./.github/workflows/webpage-build.yml
     with:
@@ -66,6 +92,8 @@ jobs:
     secrets: inherit
     with:
       version: ${{ needs.packages.outputs.version }}
+      release_tag: ${{ inputs.release_tag }}
+      release_title: ${{ inputs.release_title }}
 
   download-catalog:
     needs: release
