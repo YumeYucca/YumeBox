@@ -16,7 +16,11 @@ The field type determines what a YAML override preserves. Setting `dns.enable` c
 | `rules` | Replace the list | Append before the existing `MATCH` | Prepend or insert before the existing `MATCH` |
 | Object | Apply child keys recursively | Merge literal keys | Ignored |
 | Map | Replace the map | Merge recursively | Ignored |
-| Unknown | Recurse into objects, replace other values | Merge objects | Apply to arrays |
+| Unknown | Recurse into objects, replace other values | Merge objects, replace arrays | Apply to arrays |
+
+<Note>
+  “Unknown” means the override engine has no special merge rule for the field. The core may still support it. With an array, `listeners-merge` and `include-uid-merge` inside `tun` replace the list. Use `listeners-end` or `include-uid-end` to append.
+</Note>
 
 `key-force` bypasses these rules and replaces the entire field.
 

@@ -6,6 +6,10 @@ icon: file-pen
 
 An override stores changes separately from a profile. At startup, YumeBox reads the original file and applies the enabled overrides in order to build the runtime configuration.
 
+<Tip>
+  Start with [profile priority and defaults](/en/guide/configuration). The steps below use Android. Desktop and OpenWrt apply the default YAML override first, and platform settings can still change the result at startup.
+</Tip>
+
 ## Add a direct rule
 
 The built-in **Add Direct Rules** override routes `baidu.com`, `tencent.com` and their subdomains directly.
@@ -26,7 +30,7 @@ In rule mode, visit `www.baidu.com` and search for `baidu.com` in **Settings →
 
 | Name | Effect |
 | --- | --- |
-| Prevent DNS Leaks | Adds DNS rules and enables `fake-ip`. |
+| Prevent DNS Leaks | Adds rules and sets `dns.enhanced-mode` to `fake-ip` without enabling DNS. |
 | Add Direct Rules | Prepends direct rules for Baidu and Tencent. |
 | Pudding Dog Subscription Conversion | Adds rule sets, proxy groups and routing rules. |
 | ACL4SSR Online Full | Adds the full ACL4SSR rule sets and groups. |
