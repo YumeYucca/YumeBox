@@ -14,19 +14,4 @@ icon: book-open
 
 加载配置时，已启用的[覆写](/override/overview)按顺序生效，原始文件保持不变。未启用覆写的字段保留原值，原配置中未指定的字段交由内核处理。
 
-部分运行模式有额外要求。即使未启用任何覆写，启动时仍需补齐必要的参数，或向内核传递系统分配的资源。
-
-| 运行环境 | 处理方式 |
-| --- | --- |
-| Android VPN | 系统创建虚拟网卡并管理路由。内核通过文件描述符接入网卡，使用与网卡一致的 MTU。 |
-| Android Root TUN | 默认沿用配置。启用「由应用管理 Tun」后，TUN 随内核启动。协议栈、MTU 和路由参数仅在配置未指定时采用应用设置。 |
-| 桌面端 | 启动时指定本地控制通道。Windows 使用命名管道，macOS 和 Linux 使用 Unix 套接字。 |
-| [OpenWrt 透明代理](/guide/openwrt) | 优先使用配置中的端口或兼容的监听器，缺少时才分配空闲端口。为避免重复接管流量，服务会在运行副本中关闭 TUN。 |
-
-## 查看配置
-
-在 Android 上，从订阅卡片打开「运行时配置」。在 OpenWrt 上，查看 `/var/run/yumebox/config.yaml`。
-
-运行时配置不包含所有启动参数和内核默认值。具体字段的含义与默认值以所用内核的文档为准。
-
-[Mihomo 配置文档](https://wiki.metacubex.one/config/) · [Concord 兼容性说明](https://github.com/concord-net/concord/blob/main/docs/compatibility.md) · [clash-rs 配置手册](https://docs.oxi-proxy.dev/clash/zh/config/) · [meow-rs 配置文档](https://meow-rs.github.io/meow-rs/guide/guide/configuration)
+部分运行模式有额外要求。即使未启用任何覆写，启动时仍需补齐必要的参数，或向内核传递系统分配的资源。详见[平台差异](/guide/platforms)。
