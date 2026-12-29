@@ -4,142 +4,133 @@ sidebarTitle: 平台差异
 icon: monitor-smartphone
 ---
 
-本地启动内核时，先应用已启用的[覆写](/override/overview)，再根据运行模式准备启动参数。下文中的「配置」指应用覆写后的结果。这些调整不会写回订阅。
+配置承载用户的选择，平台决定这些选择如何实现。设备的约束应当留在设备上。
 
-**覆盖**会替换配置中已有的值。**补齐**只在配置缺少相应字段时提供值。通过启动参数或系统接口设置的值，不一定出现在运行时 YAML 中。
+以下调整仅在本机生效，不写回订阅。除特别说明外，字段均以 Mihomo 为准。
 
 ## Android
 
-以下字段以 Mihomo 为准。VPN、Root TUN 和 eBPF 使用不同的流量入口。
+VPN 的网卡由系统创建，Root TUN 的网卡由内核创建。同一份配置中指定了 `tun.mtu: 1400`，Root TUN 沿用该值，VPN 则使用系统网卡的 MTU `1500`。
 
-### VPN
+<AccordionGroup>
+  <Accordion title="VPN">
+    系统负责网卡和路由。即使启用「禁用所有覆写」，内核仍需接入系统网卡。
 
-Android 创建虚拟网卡并管理路由。内核接入这张网卡时，以下 `tun` 字段由 VPN 接口决定，开启「禁用所有覆写」后仍然生效。
+    | `tun` 字段 | 运行时取值 |
+    | --- | --- |
+    | `enable` | 强制开启 |
+    | `device`、`file-descriptor` | 适配器指定的设备名和系统传入的网卡描述符 |
+    | `mtu` | `1500` |
+    | `inet4-address` | `172.19.0.1/30` |
+    | `inet6-address` | 开启 IPv6 时为 `fdfe:dcba:9876::1/126`，否则为空 |
+    | `auto-route`、`auto-redirect`、`auto-detect-interface` | 均为 `false` |
+    | `stack` | 沿用配置 |
+    | `dns-hijack` | 默认只保留显式指定的目标。应用开启 DNS 劫持且配置中 `dns.enable: true` 时，覆盖为 `[0.0.0.0:53]` |
 
-| 字段 | 运行时取值 |
-| --- | --- |
-| `enable` | `true`，即使配置中写了 `false` |
-| `device`、`file-descriptor` | 使用内核适配器指定的设备名和 Android 传入的网卡文件描述符 |
-| `mtu` | `1500`，与系统网卡一致 |
-| `inet4-address` | `172.19.0.1/30` |
-| `inet6-address` | 应用开启 IPv6 时为 `fdfe:dcba:9876::1/126`，否则为空 |
-| `auto-route`、`auto-redirect`、`auto-detect-interface` | 均为 `false`，避免与系统路由冲突 |
+    系统 HTTP 代理依次尝试 `mixed-port` 和 `port`。没有可用的本机端口时跳过，不另开端口。
+  </Accordion>
 
-`tun.stack` 沿用配置。VPN 不继承内核默认的通配 DNS 劫持目标，保留配置明确指定的 `tun.dns-hijack`。以下两项由应用的 VPN 设置控制。
+  <Accordion title="Root TUN">
+    默认要求 `tun.enable: true` 或命名 TUN 监听器。选择「由应用管理 Tun」后，应用通过 `--managed-tun` 启用 TUN 并补齐缺项。托管模式与命名 TUN 监听器互斥。
 
-| 选项 | 生效条件与处理方式 |
-| --- | --- |
-| DNS 劫持 | 应用开启 DNS 劫持且配置中 `dns.enable: true` 时，将 `tun.dns-hijack` 覆盖为 `[0.0.0.0:53]`，并向系统 VPN 指定 DNS 服务器。不会主动开启 `dns.enable`。 |
-| 系统代理 | 开启后，先读取 `mixed-port`，再尝试 `port`。如果没有可通过本机回环地址连接的端口，就不设置系统 HTTP 代理。不会改写端口。 |
+    | `tun` 字段 | 托管模式下的取值 |
+    | --- | --- |
+    | `enable` | 固定为 `true` |
+    | `device`、`mtu`、`stack` | 采用应用设置，初始为 `Yume`、`1500`、`mips` |
+    | `inet4-address`、`inet6-address` | IPv4 为 `172.19.0.1/30`。开启 IPv6 时提供 `fdfe:dcba:9876::1/126` |
+    | `auto-route`、`auto-redirect`、`strict-route` | 采用应用设置，初始为 `true`、`true`、`false` |
+    | `auto-detect-interface` | `true` |
+    | `route-exclude-address` | 应用设置中的排除路由 |
+    | `include-uid`、`exclude-uid`、`include-android-user` | 按应用访问控制和 Android 用户范围生成 |
+    | `exclude-uid-range` | `["0:9999"]` |
 
-### Root TUN
+    托管不改写 `tun.dns-mode` 和显式指定的 `tun.dns-hijack`。省略劫持目标时，仅在配置本身启用 TUN 的情况下继承内核的通配目标。
+  </Accordion>
 
-默认按配置创建网卡，要求 `tun.enable: true` 或 `listeners` 中有命名的 TUN 监听器。两者都没有时无法启动。
+  <Accordion title="eBPF">
+    `listeners` 必须包含 `type: ebpf`。缺少监听器、`tun.enable` 为真或存在命名 TUN 监听器时，启动校验失败。
+  </Accordion>
 
-启用「由应用管理 Tun」后，应用通过 `--managed-tun` 提供以下 `tun` 参数。只有 `enable` 会强制设为 `true`。其余参数优先使用配置中的值，缺少时才采用应用设置。此模式不能与命名的 TUN 监听器同时使用。
+  <Accordion title="Provider 与控制器">
+    | 字段 | 普通启动时的处理 |
+    | --- | --- |
+    | `proxy-providers.*.path`、`rule-providers.*.path` | liboverride 将路径调整到当前订阅的缓存目录。非内联 Provider 缺少路径时，按下载地址生成文件名 |
+    | `external-controller-unix` | 使用应用的私有套接字 |
+    | `external-controller-tls`、`external-controller-pipe` | 清除监听地址 |
+    | `external-controller`、`secret` | 支持 HTTP 控制时沿用配置。未指定地址且使用 Root 模式或 HTTP 通道时，分配随机回环端口并生成密钥 |
 
-| 字段 | 配置未指定时的取值 |
-| --- | --- |
-| `device`、`mtu`、`stack` | 应用中的网卡名称、MTU 和协议栈，初始值分别为 `Yume`、`1500`、`mips` |
-| `inet4-address`、`inet6-address` | IPv4 为 `172.19.0.1/30`。开启 IPv6 时提供 `fdfe:dcba:9876::1/126`，否则 IPv6 地址列表为空 |
-| `auto-route`、`auto-redirect`、`strict-route` | 应用中的路由设置，初始值分别为 `true`、`true`、`false` |
-| `auto-detect-interface` | `true` |
-| `route-exclude-address` | 应用设置中的排除路由 |
-| `include-uid`、`exclude-uid`、`include-android-user` | 根据应用访问控制和 Android 用户范围生成 |
-| `exclude-uid-range` | `["0:9999"]`，排除系统 UID 范围 |
+    「禁用所有覆写」会跳过订阅覆写、路径调整、Root TUN 托管、VPN 的额外 DNS 劫持和系统 HTTP 代理。控制器沿用配置，仅在缺少 Unix 地址时补充本地套接字。
+  </Accordion>
 
-例如，配置指定 `tun.mtu: 1400` 时，托管的 Root TUN 使用 `1400`，VPN 仍使用 `1500`。
+  <Accordion title="其他内核">
+    | 内核 | VPN 启动时的主要调整 |
+    | --- | --- |
+    | Clash-RS | 接入系统网卡和网关，MTU 为 `1500`，关闭自动路由与接口探测。清除 `external-controller-ipc`，改用应用提供的控制通道。缺少 Geo 路径时查找本地文件 |
+    | Concord | 调整 `proxy-providers` 和 `rule-providers` 的路径，传入 `external-controller`、`secret`、VPN 网卡和地址。MTU 为 `1500`，仅在 `dns.enable` 为真时传入 DNS 目标 |
+    | Meow-RS | 重设 `external-controller`、`external-controller-tls`、`external-controller-unix` 和 `external-controller-pipe`，按应用设置启用 Unix 和 HTTP 控制器。网卡、网关和 DNS 劫持选项另行传入 |
+  </Accordion>
+</AccordionGroup>
 
-托管参数不设置 `tun.dns-mode` 或 `tun.dns-hijack`。如果配置本身已启用 TUN，省略劫持目标时沿用内核默认值。如果 TUN 由应用代为开启，则不自动添加通配劫持目标。
+## 桌面端
 
-### eBPF
+Windows、macOS 和 Linux 默认沿用配置。本机指定的端口和 TUN 设置独立于订阅，切换订阅后仍然有效。
 
-配置或覆写必须在 `listeners` 中提供 `type: ebpf` 的监听器。应用不会自动创建监听器，也不会替配置关闭 TUN。若 `tun.enable` 为 `true` 或存在命名的 TUN 监听器，启动校验会失败。
+<Accordion title="网络设置与控制器">
+  本机网络设置在默认覆写和订阅覆写之后生效。以下五项覆写默认关闭。
 
-### Provider 与控制器
+  | 选项 | 覆盖范围 |
+  | --- | --- |
+  | 混合端口 | `mixed-port`。设置页的 `7890` 不会自动生效 |
+  | 局域网访问 | `allow-lan`，保留 `bind-address` |
+  | 路由模式 | 已保存的 `mode` |
+  | TUN 开关 | `tun.enable`。手动切换 TUN 会启用此项覆写 |
+  | TUN 参数 | 仅在 TUN 启用时应用下列设置 |
 
-未绑定覆写时，应用仍会在启动前处理文件路径和控制器地址。
+  | 字段 | 写入条件 |
+  | --- | --- |
+  | `ipv6`、`tun.stack`、`tun.auto-route`、`tun.auto-detect-interface`、`tun.strict-route` | 采用本机设置，保留 `dns.ipv6` |
+  | `tun.auto-redirect` | 仅 Linux。自动路由和自动重定向都开启时为 `true` |
+  | `tun.device`、`tun.mtu` | 分别在设备名非空、MTU 非零时写入 |
+  | `tun.dns-hijack`、`tun.route-exclude-address` | 非空列表替换原值，留空则继承 |
 
-| 字段 | 普通启动时的处理方式 |
-| --- | --- |
-| `proxy-providers.*.path`、`rule-providers.*.path` | liboverride 将已有路径调整到当前订阅的缓存目录。非内联 Provider 有下载地址但缺少路径时，按 URL 生成文件名。 |
-| `external-controller-unix` | 使用应用指定的私有 Unix 套接字。 |
-| `external-controller-tls`、`external-controller-pipe` | 清除配置中的监听地址。 |
-| `external-controller`、`secret` | 内核支持 HTTP 控制时沿用配置指定的地址和密钥。缺少地址且使用 Root 模式或选择了 HTTP 通道时，应用分配随机回环端口并生成密钥。 |
-
-开启「禁用所有覆写」后，应用跳过订阅覆写、Provider 路径调整、Root TUN 托管、VPN 的额外 DNS 劫持和系统 HTTP 代理。Mihomo 保留配置中的控制器设置，仅在缺少 `external-controller-unix` 时补充本地套接字。
-
-### 其他 Android 内核
-
-不同内核的 VPN 适配方式有所区别。下表列出普通启动时的主要调整。
-
-| 内核 | 处理方式 |
-| --- | --- |
-| Clash-RS | 启用 TUN，传入系统网卡和网关，MTU 设为 `1500`，关闭自动路由和接口探测。清除 `external-controller-ipc`，由应用提供本地通道和 HTTP 控制器设置。未指定 Geo 数据路径时，尝试使用本地文件。 |
-| Concord | 重定位 `proxy-providers` 和 `rule-providers` 的文件路径。应用传入 `external-controller`、`secret`、VPN 网卡和地址，MTU 设为 `1500`。仅在 `dns.enable` 为真时传入 DNS 目标。 |
-| Meow-RS | 清除 `external-controller`、`external-controller-tls`、`external-controller-unix` 和 `external-controller-pipe`，再按应用设置写入 Unix 和 HTTP 地址及密钥。应用另行传入网卡、网关和 DNS 劫持选项。 |
-
-## Windows、macOS 和 Linux
-
-桌面端先应用默认覆写和订阅覆写，再应用本机网络设置。以下五项覆写默认关闭。单独开启「覆写 TUN 开关」不会改动 TUN 参数。
-
-| 选项 | 覆盖字段 | 生效条件 |
-| --- | --- | --- |
-| 覆写混合端口 | `mixed-port` | 开启后使用指定端口。设置页的初始值 `7890` 不会自动生效 |
-| 覆写局域网访问 | `allow-lan` | 开启后采用本机设置，不修改 `bind-address` |
-| 覆写路由模式 | `mode` | 开启且已保存路由模式 |
-| 覆写 TUN 开关 | `tun.enable` | 按本机选择的网络模式开启或关闭 TUN |
-| 覆写 TUN 参数 | 见下表 | 开启且 TUN 实际启用 |
-
-手动切换 TUN 时，桌面端会同时启用「覆写 TUN 开关」。要恢复订阅中的 `tun.enable`，请关闭该项覆写。
-
-### TUN 参数
-
-| TUN 参数覆写涉及的字段 | 处理方式 |
-| --- | --- |
-| `ipv6` | 覆盖顶层 IPv6 开关，不修改 `dns.ipv6` |
-| `tun.stack`、`tun.auto-route`、`tun.auto-detect-interface`、`tun.strict-route` | 使用本机设置，包括明确关闭的选项 |
-| `tun.auto-redirect` | 仅 Linux 写入。自动路由和自动重定向均开启时为 `true`，否则为 `false` |
-| `tun.device`、`tun.mtu` | 仅在设备名非空、MTU 非零时分别写入 |
-| `tun.dns-hijack`、`tun.route-exclude-address` | 对应列表非空时替换原列表，留空则沿用配置 |
-
-### 控制器
-
-本地控制通道由启动参数指定。Windows 使用 `-ext-ctl-pipe`，macOS 和 Linux 使用 `-ext-ctl-unix`。配置中的 `external-controller-pipe` 或 `external-controller-unix` 非空时，启动校验会失败。`external-controller`、`external-controller-tls`、`external-controller-cors` 和 `secret` 仍由配置决定。
+  Windows 通过 `-ext-ctl-pipe` 指定命名管道，macOS 和 Linux 通过 `-ext-ctl-unix` 指定本地套接字。配置中的 `external-controller-pipe` 或 `external-controller-unix` 非空时，校验失败。`external-controller`、`external-controller-tls`、`external-controller-cors` 和 `secret` 沿用配置。
+</Accordion>
 
 ## OpenWrt
 
-LuCI 网络设置对路由器上的所有订阅生效。选项设为「跟随配置」、输入框留空时，服务保留配置中的值。配置中没有的字段继续留给内核处理。
+路由器既是终端，也是网关。TUN 默认跟随配置。[透明代理](/guide/openwrt)通过独立的监听器接收转发流量，并用路由标记避免本机请求回环。
 
-### 网络设置
+<AccordionGroup>
+  <Accordion title="LuCI 网络设置">
+    LuCI 设置对所有订阅生效。「跟随配置」或留空表示继承，接口列表填 `[]` 表示清空。
 
-| 条件 | 可覆盖的字段 |
-| --- | --- |
-| 指定代理端口 | `port`、`socks-port`、`mixed-port` |
-| 指定局域网访问或监听地址 | `allow-lan`、`bind-address` |
-| 指定 TUN 开关 | `tun.enable` |
-| TUN 启用且指定网卡参数 | `tun.stack`、`tun.device`、`tun.mtu` |
-| TUN 启用且指定路由选项 | `tun.auto-route`、`tun.auto-redirect`、`tun.auto-detect-interface`、`tun.strict-route` |
-| TUN 启用且指定接口或排除路由 | `tun.include-interface`、`tun.exclude-interface`、`tun.route-exclude-address` |
-| TUN 启用且指定 DNS 劫持目标 | `tun.dns-hijack` |
+    | 设置 | 可覆盖的字段 |
+    | --- | --- |
+    | 代理端口 | `port`、`socks-port`、`mixed-port` |
+    | 局域网访问 | `allow-lan`、`bind-address` |
+    | TUN 开关 | `tun.enable` |
+    | 网卡 | `tun.stack`、`tun.device`、`tun.mtu` |
+    | 路由 | `tun.auto-route`、`tun.auto-redirect`、`tun.auto-detect-interface`、`tun.strict-route` |
+    | 接口与排除路由 | `tun.include-interface`、`tun.exclude-interface`、`tun.route-exclude-address` |
+    | DNS 劫持 | `tun.dns-hijack` |
 
-接口列表留空表示沿用配置，填写 `[]` 表示清空列表。只启用 TUN 不会自动选择 LAN 接口、开启 `dns.enable` 或修改 dnsmasq。
+    TUN 参数仅在 TUN 启用时生效。服务不会自动选择 LAN 接口、开启 `dns.enable` 或修改 dnsmasq。
 
-### 透明代理
+    LuCI 通过 `-ext-ctl-unix` 指定私有套接字。`external-controller`、`external-controller-tls` 和 `secret` 沿用配置。
+  </Accordion>
 
-开启[透明代理](/guide/openwrt)后，服务在运行副本中调整以下字段。
+  <Accordion title="透明代理">
+    | 字段 | 运行时调整 |
+    | --- | --- |
+    | `tun.enable` | 强制关闭，避免重复接管 |
+    | `redir-port`、`tproxy-port` | 所选协议优先使用 LuCI 指定的端口，其次沿用配置。端口交由独立监听器使用，移除对应顶层字段 |
+    | `listeners` | 复用兼容的监听器，或新增 `yumebox-redir`、`yumebox-tproxy`。新监听器的 `listen` 为 `::`，TProxy 的 `udp` 取决于是否接管 UDP |
+    | `routing-mark` | 接管本机流量时，缺失或为 `0` 则补为 `22850`。`22851` 为保留值，冲突时拒绝应用 |
 
-| 字段 | 处理方式 |
-| --- | --- |
-| `tun.enable` | 强制设为 `false`，避免重复接管流量 |
-| `redir-port`、`tproxy-port` | 只处理当前协议需要的端口。优先使用 LuCI 指定值，否则沿用配置。选定端口后移除对应的顶层端口，改用独立监听器 |
-| `listeners` | 复用兼容的监听器，否则追加 `yumebox-redir` 或 `yumebox-tproxy`。新监听器的 `listen` 为 `::`，TProxy 的 `udp` 取决于是否接管 UDP |
-| `routing-mark` | 接管路由器本机流量时，缺失或为 `0` 则补为 `22850`，避免流量回环。`22851` 为保留值，发生冲突时拒绝应用 |
-
-没有指定端口且没有可复用的监听器时，TCP Redirect 从 `7892`、TProxy 从 `7895` 开始查找空闲端口。明确指定的端口被占用时会报错。透明代理不会自动开启 `allow-lan` 或改动手动代理的监听地址。
-
-LuCI 通过 `-ext-ctl-unix` 指定私有套接字。`external-controller`、`external-controller-tls` 和 `secret` 沿用配置。
+    无端口或监听器可用时，TCP Redirect 从 `7892`、TProxy 从 `7895` 开始查找空闲端口。指定端口被占用时会报错。`allow-lan` 和 `bind-address` 不受透明代理影响。
+  </Accordion>
+</AccordionGroup>
 
 ## Web 面板
 
-独立 Web 面板连接已运行的内核，不生成启动配置，也不执行本地覆写。切换路由模式时，面板通过控制器修改运行中的 `mode`，不会改写订阅文件。
+启动配置由运行内核的设备管理。独立面板通过控制器切换 `mode`，只改变当前运行状态。
