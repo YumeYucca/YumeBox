@@ -29,12 +29,15 @@ jobs:
     name: Check release details
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.preview.outputs.version }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Validate inputs and preview the stable release
+        id: preview
         shell: bash
         env:
           CHANNEL: ${{ inputs.channel }}
@@ -58,14 +61,26 @@ jobs:
           fi
           python3 scripts/release/plan.py --stdin <<< "$version" >> "$GITHUB_STEP_SUMMARY"
 
-  bot-api:
+  check-openwrt:
     needs: plan
-    if: inputs.channel == 'stable'
+    if: inputs.channel == 'stable' && vars.PUBLISH_OPENWRT_REPO == 'true'
+    uses: ./.github/workflows/openwrt-publish.yml
+    secrets: inherit
+    with:
+      check_only: true
+      version: ${{ needs.plan.outputs.version }}
+
+  bot-api:
+    needs: &preflight [plan, check-openwrt]
+    if: &ready >-
+      !cancelled() && inputs.channel == 'stable' && needs.plan.result == 'success' &&
+      (needs.check-openwrt.result == 'success' ||
+       (vars.PUBLISH_OPENWRT_REPO != 'true' && needs.check-openwrt.result == 'skipped'))
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 
   packages:
-    needs: plan
-    if: inputs.channel == 'stable'
+    needs: *preflight
+    if: *ready
     name: Package all platforms
     uses: ./.github/workflows/reusable-package.yml
     with:
@@ -74,15 +89,28 @@ jobs:
     secrets: inherit
 
   web:
-    needs: plan
-    if: inputs.channel == 'stable'
+    needs: *preflight
+    if: *ready
     uses: ./.github/workflows/webpage-build.yml
     with:
       channel: stable
       scope: all
 
+  # Keep signing secrets out of the SDK builds. Use the same caller as the preflight.
+  sign-openwrt:
+    needs: packages
+    if: inputs.channel == 'stable' && vars.PUBLISH_OPENWRT_REPO == 'true'
+    uses: ./.github/workflows/openwrt-publish.yml
+    secrets: inherit
+    with:
+      version: ${{ needs.packages.outputs.version }}
+
   release:
-    needs: [packages, web]
+    needs: [packages, web, sign-openwrt]
+    if: >-
+      !cancelled() && needs.packages.result == 'success' && needs.web.result == 'success' &&
+      (needs.sign-openwrt.result == 'success' ||
+       (vars.PUBLISH_OPENWRT_REPO != 'true' && needs.sign-openwrt.result == 'skipped'))
     permissions:
       contents: write
       actions: read

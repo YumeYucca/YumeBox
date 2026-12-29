@@ -3,6 +3,9 @@ name: Prepare signed OpenWrt release assets
 on:
   workflow_call:
     inputs:
+      check_only:
+        type: boolean
+        default: false
       version:
         type: string
         required: true
@@ -11,10 +14,30 @@ on:
         default: ''
 
 jobs:
+  check:
+    if: inputs.check_only
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    environment: &signing-environment ${{ inputs.source_run && 'openwrt-nightly-signing' || 'openwrt-signing' }}
+    steps:
+      - &check-signing
+        name: Check the release source and signing keys
+        env:
+          HAS_USIGN_KEY: ${{ secrets.OPENWRT_USIGN_KEY != '' }}
+          HAS_USIGN_PUB: ${{ secrets.OPENWRT_USIGN_PUB != '' }}
+          HAS_APK_KEY: ${{ secrets.OPENWRT_APK_KEY != '' }}
+        run: |
+          [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" == refs/heads/Moe ]]
+          for key in USIGN_KEY USIGN_PUB APK_KEY; do
+            flag="HAS_$key"
+            [[ "${!flag}" == true ]] || { echo "::error::Missing OPENWRT_$key in the signing environment"; exit 1; }
+          done
+
   feed:
+    if: ${{ !inputs.check_only }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    environment: ${{ inputs.source_run && 'openwrt-nightly-signing' || 'openwrt-signing' }}
+    environment: *signing-environment
     concurrency:
       group: openwrt-feed
       queue: max
@@ -22,12 +45,7 @@ jobs:
       YUME_VERSION: ${{ inputs.version }}
       FEED_URL: https://update.yumebox.yumeyuka.moe/openwrt/${{ inputs.source_run && 'nightly' || 'stable' }}
     steps:
-      - name: Check the release source
-        env:
-          SIGNING_READY: ${{ secrets.OPENWRT_USIGN_KEY != '' && secrets.OPENWRT_USIGN_PUB != '' && secrets.OPENWRT_APK_KEY != '' }}
-        run: |
-          [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" == refs/heads/Moe ]]
-          [[ "$SIGNING_READY" == true ]] || { echo '::error::Missing OpenWrt signing environment secrets'; exit 1; }
+      - *check-signing
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false

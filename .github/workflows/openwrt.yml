@@ -188,7 +188,7 @@ jobs:
           retention-days: 7
 
   sign:
-    if: inputs.sign || (inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true' && fromJSON(inputs.version).channel == 'stable')
+    if: inputs.sign
     needs: [plan, openwrt-packages]
     uses: ./.github/workflows/openwrt-publish.yml
     secrets: inherit
