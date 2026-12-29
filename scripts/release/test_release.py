@@ -199,14 +199,12 @@ class ReleaseTest(unittest.TestCase):
                 self.assertIn('(https://yumebox.yumeyuka.moe/introduction)', notes)
                 self.assertIn('(https://yumebox.yumeyuka.moe/en/introduction)', notes)
                 self.assertEqual(notes.count('[Code signing policy](https://github.com/YumeYucca/YumeBox/blob/Moe/CODE_SIGNING.md)'), 1)
+                self.assertNotIn(' · Build ', notes)
                 for name in names + SIGNATURE_FILES:
                     self.assertIn(f'\n{name}\n', preview)
                     if name.startswith('YumeBox-'):
                         self.assertIn('-v' + v['name'] + '.', name)
-                    if name in SIGNATURE_FILES:
-                        self.assertIn(f'/download/{release_tag(v)}/{name})', notes)
-                    else:
-                        self.assertNotIn(name, notes)
+                    self.assertNotIn(name, notes)
                 with tempfile.TemporaryDirectory() as tmp:
                     directory = Path(tmp) / 'publish'
                     directory.mkdir()
@@ -485,7 +483,7 @@ class RollingNightlyTest(unittest.TestCase):
     """Exercise publishing, including failed swaps, without access to a GitHub repository."""
 
     def setUp(self):
-        self.release = dict(id=7, tag_name='pre-release', draft=True, prerelease=True, body=nightly.MARKER + '{} -->')
+        self.release = dict(id=7, tag_name='pre-release', draft=True, prerelease=True, body=EXPECTED_NIGHTLY_NOTES)
         self.files = {}
         self.tag = ''
         self.fail_swap = False
@@ -495,6 +493,10 @@ class RollingNightlyTest(unittest.TestCase):
         self.enterContext(patch.object(nightly, 'upload', self.upload))
         self.enterContext(patch.object(nightly, 'assets', self.assets))
         self.enterContext(patch.object(subprocess, 'check_output', lambda args: self.files[args[-1].split('/')[-1]]))
+
+    def legacy_inventory(self, builds):
+        self.files.pop(nightly.INVENTORY, None)
+        self.release['body'] = EXPECTED_NIGHTLY_NOTES + '\n\n<!-- yumebox-nightly ' + json.dumps(builds) + ' -->'
 
     def assets(self, release_id):
         return {name: dict(id=name, size=len(data), digest='sha256:' + hashlib.sha256(data).hexdigest())
@@ -552,14 +554,14 @@ class RollingNightlyTest(unittest.TestCase):
             return None
         pending = nightly.managed_builds(self.release).get('pending_cleanup', {}).get('remove', {})
         expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()
-                    if name != 'SHA256SUMS' and name not in pending}
+                    if name not in ('SHA256SUMS', nightly.INVENTORY) and name not in pending}
         self.assertEqual({name: sha for sha, name in (line.split('  ') for line in
                           self.files['SHA256SUMS'].decode().splitlines())}, expected)
         self.assertFalse(self.release['draft'])
         self.assertTrue(self.release['prerelease'])
         self.assertEqual(self.release['make_latest'], 'false')
-        visible, _ = self.release['body'].split(nightly.MARKER)
-        self.assertEqual(visible, EXPECTED_NIGHTLY_NOTES + '\n\n')
+        self.assertEqual(self.release['body'], EXPECTED_NIGHTLY_NOTES)
+        self.assertIn(nightly.INVENTORY, self.files)
         builds = nightly.managed_builds(self.release)
         self.assertEqual({name: sha for build in builds.values() for name, sha in build['files'].items()}, expected)
         if 'latest.json' in self.files:
@@ -677,14 +679,14 @@ class RollingNightlyTest(unittest.TestCase):
         self.roll(1, 'all')
         # A legacy pages-only publication has a valid checksum but no installers.
         pages = {'pages': nightly.managed_builds(self.release)['pages']}
-        self.release['body'] = nightly.notes(pages)
+        self.legacy_inventory(pages)
         expected, sums = nightly.inventory(pages)
         self.files = {n: self.files[n] for n in expected}
         self.files['SHA256SUMS'] = sums
         self.assertFalse(nightly.ready_for_increment())
         self.assertEqual(self.roll(2, 'all'), 'all')
         self.assertTrue(nightly.ready_for_increment())
-        self.assertEqual(len(self.files), 90)
+        self.assertEqual(len(self.files), 91)
         del self.files['latest.json'], self.files['SHA256SUMS']
         del self.files[next(n for n in self.files if n.endswith('.apk'))]
         self.assertEqual(self.roll(3, 'all'), 'all')
@@ -704,7 +706,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 90)
+        self.assertEqual(len(self.files), 91)
         self.assertEqual(self.files['latest.json'], android)
         self.assertEqual(json.loads(self.files[DESKTOP_MANIFEST])['versionCode'], resolve()['code'] + 3 * 15)
         self.assertIn(f'-{nightly_stamp(16)}.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
@@ -763,7 +765,7 @@ class RollingNightlyTest(unittest.TestCase):
             for name, old in renamed.items():
                 files[old] = files.pop(name)
                 self.files[old] = self.files.pop(name)
-        self.release['body'] = nightly.notes(builds)
+        self.legacy_inventory(builds)
         _, self.files['SHA256SUMS'] = nightly.inventory(builds)
 
         self.assertTrue(nightly.ready_for_increment())
@@ -823,7 +825,7 @@ class RollingNightlyTest(unittest.TestCase):
         extra['downloads'][obsolete] = dict(extra['downloads'].pop(current), arch='arm_arm926ej-s')
         self.files[obsolete] = self.files.pop(current)
         self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
-        self.release['body'] = nightly.notes(builds)
+        self.legacy_inventory(builds)
         self.assertFalse(nightly.ready_for_increment())
         self.assertTrue(nightly.needs_full_openwrt())
         self.roll(2, 'all', openwrt_full=nightly.needs_full_openwrt())
@@ -897,6 +899,77 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(nightly.ready_for_increment())
         self.assertNotIn('pending_cleanup', nightly.managed_builds(self.release))
 
+    def test_full_releases_retire_every_superseded_package_after_a_missed_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(nightly, 'wait_for_catalog'):
+            path = Path(tmp) / 'catalog.json'
+            self.roll(1, 'all', website_catalog=path)
+            self.roll(2, 'all', website_catalog=path)
+            self.roll(3, 'all', website_catalog=path)
+            catalog = json.loads(path.read_text())
+            nightly.cleanup('owner/repo', catalog)
+            active = {entry['name'] for group in catalog['packages'].values() for entry in group}
+            self.assertEqual(self.files.keys(), active | catalog['assets'].keys() | {nightly.INVENTORY})
+            self.assertTrue(all(f'-{nightly_stamp(3)}.' in name for name in active))
+            self.assertNotIn('pending_cleanup', json.loads(self.files[nightly.INVENTORY]))
+            self.assertEqual(self.release['body'], EXPECTED_NIGHTLY_NOTES)
+
+    def test_cleanup_without_a_queue_removes_only_orphaned_nightly_assets(self):
+        self.roll(1, 'all')
+        self.files['YumeBox-android-arm64-v1.0.0.apk'] = b'stable'
+        self.files['OpenWrt-25.12-x86_64-9131.adb'] = b'feed'
+        original = self.files.copy()
+        catalog = nightly.public_catalog('owner/repo', nightly.managed_builds(self.release), self.assets(7))
+        self.files['YumeBox-android-arm64-261225.123.apk'] = b'orphan'
+        self.files['latest.json.previous'] = b'previous'
+        with patch.object(nightly, 'wait_for_catalog') as wait:
+            nightly.cleanup('owner/repo', catalog)
+            wait.assert_called_once_with(catalog)
+        self.assertEqual(self.files, original)
+        self.assertEqual(self.release['body'], EXPECTED_NIGHTLY_NOTES)
+
+    def test_inventory_change_blocks_cleanup_even_with_identical_release_text(self):
+        self.roll(1, 'all')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'catalog.json'
+            self.roll(2, 'android', website_catalog=path)
+            previous = self.files.copy()
+
+            def replace_inventory(_):
+                self.files[nightly.INVENTORY] += b'\n'
+
+            with patch.object(nightly, 'wait_for_catalog', side_effect=replace_inventory):
+                with self.assertRaisesRegex(ValueError, 'changed during cleanup'):
+                    nightly.cleanup('owner/repo', json.loads(path.read_text()))
+            self.assertEqual(self.files.keys(), previous.keys())
+
+    def test_legacy_body_migrates_even_without_a_new_build(self):
+        self.roll(1, 'all')
+        original = self.files.copy()
+        self.legacy_inventory(nightly.managed_builds(self.release))
+        self.roll(1, 'all', run=2)
+        self.assertEqual(self.files, original)
+        self.assertEqual(self.release['body'], EXPECTED_NIGHTLY_NOTES)
+
+    def test_interrupted_inventory_swap_keeps_last_committed_files(self):
+        self.roll(1, 'all')
+        original = self.files.copy()
+        rename = nightly.rename
+
+        def fail_activation(asset, name):
+            if name == nightly.INVENTORY and asset['id'].endswith('.next'):
+                raise OSError('inventory swap failed')
+            rename(asset, name)
+
+        with patch.object(nightly, 'rename', side_effect=fail_activation):
+            with self.assertRaisesRegex(OSError, 'inventory swap failed'):
+                self.roll(2, 'android')
+        self.assertEqual(self.files, original)
+        self.files[nightly.INVENTORY + '.previous'] = self.files.pop(nightly.INVENTORY)
+        self.files[nightly.INVENTORY + '.next'] = b'uncommitted'
+        self.assertTrue(nightly.ready_for_increment())
+        self.assertEqual(self.roll(2, 'android'), 'android')
+        self.assertFalse(any(n.endswith(('.previous', '.next')) for n in self.files))
+
     def test_cleanup_migrates_legacy_checksums_without_removing_feed_or_current_apk(self):
         self.roll(1, 'all')
         self.roll(2, 'android')
@@ -906,7 +979,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.files[old] = b'old'
         builds['retired_downloads'] = dict(files={old: hashlib.sha256(b'old').hexdigest()}, expires={old: 9999999999})
         self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
-        self.release['body'] = nightly.notes(builds)
+        self.legacy_inventory(builds)
         feed = 'OpenWrt-25.12-x86_64-9131.adb'
         self.files[feed] = b'signed index'
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.devnull):
@@ -928,7 +1001,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.files[old] = b'previous'
         builds['previous_android'] = dict(files={old: hashlib.sha256(self.files[old]).hexdigest()})
         self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
-        self.release['body'] = nightly.notes(builds)
+        self.legacy_inventory(builds)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.devnull):
             path = Path(tmp) / 'catalog.json'
             nightly.refresh_catalog('owner/repo', path)
@@ -957,9 +1030,8 @@ class RollingNightlyTest(unittest.TestCase):
         })
         self.assertNotIn('previous_android', builds)
         self.assertNotIn(first, self.files)
-        visible, _ = self.release['body'].split(nightly.MARKER)
-        self.assertNotIn(first, visible)
-        self.assertNotIn(second, visible)
+        self.assertNotIn(first, self.release['body'])
+        self.assertNotIn(second, self.release['body'])
         self.roll(3, 'desktop')
         self.assertEqual(self.roll(1, 'android'), '')
         self.assertIn(second, self.files)

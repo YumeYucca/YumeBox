@@ -16,7 +16,8 @@ from release.desktop_updates import DESKTOP_MANIFEST, update_archives
 from version import resolve
 
 
-MARKER = '<!-- yumebox-nightly '
+LEGACY_MARKER = '<!-- yumebox-nightly '
+INVENTORY = 'nightly-inventory.json'
 MANIFESTS = {'android': 'latest.json', 'desktop': DESKTOP_MANIFEST}
 POINTERS = ('SHA256SUMS', *MANIFESTS.values())
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
@@ -48,12 +49,31 @@ def find_release():
     return api('releases/' + str(json.loads(result.stdout)['databaseId']))
 
 
-def managed_builds(release):
+def inventory_asset(remote):
+    # An interrupted rename leaves the last committed inventory under .previous.
+    return remote.get(INVENTORY) or remote.get(INVENTORY + '.previous') or {}
+
+
+def read_inventory(release, remote):
+    asset = inventory_asset(remote)
+    if asset:
+        data = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream',
+                                        f"repos/{{owner}}/{{repo}}/releases/assets/{asset['id']}"])
+        if asset['digest'] != 'sha256:' + hashlib.sha256(data).hexdigest():
+            raise ValueError('Corrupt Nightly inventory')
+        return json.loads(data)
     body = release['body'] or ''
-    if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
-            or MARKER not in body or not body.rstrip().endswith(' -->')):
+    if LEGACY_MARKER in body and body.rstrip().endswith(' -->'):
+        return json.loads(body.rsplit(LEGACY_MARKER, 1)[1].rstrip()[:-4])
+    if release['draft'] and body == NIGHTLY_NOTES:
+        return {}
+    raise ValueError('Missing Nightly inventory')
+
+
+def managed_builds(release, remote=None):
+    if release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable'):
         raise ValueError('Refusing to modify an unmanaged or immutable release')
-    builds = json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
+    builds = read_inventory(release, assets(release['id']) if remote is None else remote)
     pages = builds.get('pages')
     if pages and OPENWRT_EXTRA not in builds:
         # Earlier runs tracked all Web and OpenWrt assets in one group.
@@ -84,11 +104,13 @@ def ready_for_increment():
     release = find_release()
     if not release or release['draft']:
         return False
-    builds = managed_builds(release)
+    remote = assets(release['id'])
+    if not inventory_asset(remote) and LEGACY_MARKER not in (release['body'] or ''):
+        return False
+    builds = managed_builds(release, remote)
     if not complete(builds):
         return False
     expected, _ = inventory(builds)
-    remote = assets(release['id'])
     return all(remote.get(name, {}).get('digest') == 'sha256:' + sha for name, sha in expected.items())
 
 
@@ -124,8 +146,14 @@ def verify(remote, expected):
             raise ValueError(f'Missing or corrupt Nightly asset: {name}')
 
 
+def obsolete_assets(remote, expected):
+    # Other attachments (including signed feed files) have separate owners.
+    return {name for name in remote.keys() - expected.keys()
+            if name in METADATA or PACKAGE.fullmatch(name)}
+
+
 def reconcile(remote, expected, *, allow_missing=False, keep=()):
-    # The release body is the commit point. Restore interrupted swaps before removing any APK.
+    # Restore the manifests matching the committed inventory before removing any APK.
     for name in POINTERS:
         old = name + '.previous'
         if old in remote and name in expected and remote[old]['digest'] == 'sha256:' + expected[name]:
@@ -137,9 +165,8 @@ def reconcile(remote, expected, *, allow_missing=False, keep=()):
         # A full build can replace lost files, but never trust a mismatched digest.
         expected = {name: sha for name, sha in expected.items() if name in remote}
     verify(remote, expected)
-    for name in remote.keys() - expected.keys() - set(keep):
-        if name in METADATA or PACKAGE.fullmatch(name):
-            delete(remote[name])
+    for name in obsolete_assets(remote, expected) - set(keep):
+        delete(remote[name])
     return expected
 
 
@@ -233,12 +260,12 @@ def needs_full_openwrt():
     release = find_release()
     if not release:
         return False
-    builds = managed_builds(release)
+    remote = assets(release['id'])
+    builds = managed_builds(release, remote)
     if OPENWRT_EXTRA not in builds:
         return False
     if not complete(builds, groups=(OPENWRT_EXTRA,)):
         return True
-    remote = assets(release['id'])
     return any(remote.get(name, {}).get('digest') != 'sha256:' + sha
                for name, sha in builds[OPENWRT_EXTRA]['files'].items())
 
@@ -275,9 +302,36 @@ def select(builds, version, scope, commit, hashes, *, openwrt_full):
     return selected
 
 
-def notes(builds):
-    records = json.dumps(builds, separators=(',', ':'))
-    return f'{NIGHTLY_NOTES}\n\n{MARKER}{records} -->'
+def recover_inventory(remote):
+    previous = INVENTORY + '.previous'
+    if previous in remote:
+        if INVENTORY in remote:
+            delete(remote.pop(previous))
+        else:
+            rename(remote[previous], INVENTORY)
+            remote[INVENTORY] = remote.pop(previous)
+    if INVENTORY + '.next' in remote:
+        delete(remote.pop(INVENTORY + '.next'))
+
+
+def save_inventory(release_id, builds, remote):
+    # The last rename commits the new set. Never overwrite the only good copy.
+    name = INVENTORY + '.next'
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / name
+        path.write_bytes(json.dumps(builds, separators=(',', ':')).encode())
+        sha = digest(path)
+        upload([path])
+    staged = assets(release_id)
+    verify(staged, {name: sha})
+    if inventory_asset(staged).get('digest') != inventory_asset(remote).get('digest'):
+        raise ValueError('Nightly inventory changed during upload')
+    if INVENTORY in staged:
+        rename(staged[INVENTORY], INVENTORY + '.previous')
+    rename(staged[name], INVENTORY)
+    committed = assets(release_id)
+    verify(committed, {INVENTORY: sha})
+    recover_inventory(committed)
 
 
 def release_target(builds):
@@ -337,7 +391,8 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     release = find_release()
     if not release and scope != 'all':
         raise ValueError('First Nightly requires all platforms')
-    builds = managed_builds(release) if release else {}
+    remote = assets(release['id']) if release else {}
+    builds = managed_builds(release, remote) if release else {}
     if scope != 'all' and (release['draft'] or not complete(builds)):
         raise ValueError('Nightly inventory changed; rerun with all platforms')
     changed = select(builds, version, scope, commit, hashes, openwrt_full=openwrt_full)
@@ -348,11 +403,11 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         return None
     if not release:
         release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
-                      prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
-        builds = managed_builds(release)
+                      prerelease=True, target_commitish=commit, body=NIGHTLY_NOTES)
+        builds = managed_builds(release, remote)
     release_id = release['id']
     original, old_sums = inventory(builds)
-    remote = assets(release_id)
+    recover_inventory(remote)
     keep = builds.get('pending_cleanup', {}).get('remove', {})
     before = reconcile(remote, original, allow_missing=scope == 'all', keep=keep)
     migrate = retire_legacy_groups(builds)
@@ -397,30 +452,37 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
     if refresh:
         keep = remote.keys() - METADATA
     target = release_target(builds)
-    if changed or migrate:
+    write_inventory = bool(changed) or migrate or INVENTORY not in remote
+    if write_inventory or release['draft'] or body != NIGHTLY_NOTES or release.get('target_commitish') != target:
         try:
-            staged = stage(folder, release_id, changed, expected, sums)
+            staged = stage(folder, release_id, changed, expected, sums) if changed or migrate else {}
             # Large uploads can take minutes. Recheck before switching the live manifests.
             if not refresh and not workflows_current(target):
-                if api(f'releases/{release_id}')['body'] != body:
+                current = assets(release_id)
+                if (api(f'releases/{release_id}')['body'] != body
+                        or inventory_asset(current).get('digest') != inventory_asset(remote).get('digest')):
                     raise ValueError('Nightly changed during upload')
-                reconcile(assets(release_id), before, keep=keep)
+                reconcile(current, before, keep=keep)
                 return False
             for name, asset in staged.items():
                 if name in before:
                     rename(remote[name], name + '.previous')
                 rename(asset, name)
             verify(assets(release_id), expected)
-            updated = api(f'releases/{release_id}', 'PATCH', body=notes(builds), draft=False,
+            if write_inventory:
+                save_inventory(release_id, builds, remote)
+            updated = api(f'releases/{release_id}', 'PATCH', body=NIGHTLY_NOTES, draft=False,
                           prerelease=True, make_latest='false', target_commitish=target)
             if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != NIGHTLY_TAG
-                    or updated['body'] == body):
+                    or updated['body'] != NIGHTLY_NOTES):
                 raise ValueError('Nightly must be a published pre-release with the updated inventory')
         except (OSError, ValueError, subprocess.CalledProcessError):
-            # A lost API response can mean the PATCH succeeded. Consult GitHub before rollback.
-            current = api(f'releases/{release_id}')
-            if current['body'] == body:
-                reconcile(assets(release_id), before, keep=keep)
+            # A lost rename response can mean the new inventory is already live.
+            current = assets(release_id)
+            recover_inventory(current)
+            if (inventory_asset(current).get('digest') == inventory_asset(remote).get('digest')
+                    and api(f'releases/{release_id}')['body'] == body):
+                reconcile(current, before, keep=keep)
             raise
     if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != target:
         api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=target, force=True)
@@ -453,10 +515,11 @@ def public_catalog(repo, builds, published):
 def refresh_catalog(repo, path):
     """Migrate the old grace-period inventory without building or moving the tag."""
     release = find_release()
-    builds = managed_builds(release)
+    remote = assets(release['id'])
+    builds = managed_builds(release, remote)
     if release['draft'] or not complete(builds):
         raise ValueError('Expected a complete published Nightly')
-    remote = assets(release['id'])
+    recover_inventory(remote)
     before, _ = inventory(builds)
     reconcile(remote, before, keep=remote.keys() - METADATA)
     migrate = retire_legacy_groups(builds)
@@ -480,32 +543,45 @@ def wait_for_catalog(catalog):
 
 def cleanup(repo, catalog):
     release = find_release()
-    builds = managed_builds(release)
+    release_id = release['id']
+    original = assets(release_id)
+    builds = managed_builds(release, original)
     pending = builds.pop('pending_cleanup', {}).get('remove', {})
-    if not pending:
-        return
     if release['draft'] or not complete(builds):
         raise ValueError('Expected a complete published Nightly')
     expected, _ = inventory(builds)
     if expected.keys() & pending.keys() or not all(PACKAGE.fullmatch(k) for k in pending):
         raise ValueError('Refusing to remove protected Nightly assets')
+    # Include orphaned uploads from interrupted runs, even without a cleanup queue.
+    obsolete = obsolete_assets(original, expected)
+    if not pending and not obsolete and INVENTORY in original and release['body'] == NIGHTLY_NOTES:
+        verify(original, expected)
+        recover_inventory(original)
+        return
     wait_for_catalog(catalog)
-    remote = assets(release['id'])
+
+    def unchanged(snapshot):
+        current = find_release()
+        return (current and current['id'] == release_id and current['body'] == release['body']
+                and inventory_asset(snapshot).get('digest') == inventory_asset(original).get('digest'))
+
+    remote = assets(release_id)
     verify(remote, expected)
     verify(remote, {k: v for k, v in pending.items() if k in remote})
-    if public_catalog(repo, builds, remote) != catalog or find_release()['body'] != release['body']:
+    if not unchanged(remote) or public_catalog(repo, builds, remote) != catalog:
         raise ValueError('Nightly changed during cleanup')
-    for name in sorted(pending.keys() & remote.keys()):
+    for name in sorted(obsolete & remote.keys()):
         delete(remote[name])
-    remaining = assets(release['id'])
+    remaining = assets(release_id)
     verify(remaining, expected)
-    if pending.keys() & remaining.keys() or find_release()['body'] != release['body']:
+    if obsolete_assets(remaining, expected) or not unchanged(remaining):
         raise ValueError('Nightly cleanup incomplete or release changed')
-    body = release['body'].rsplit(MARKER, 1)[0] + MARKER + json.dumps(builds, separators=(',', ':')) + ' -->'
-    updated = api(f"releases/{release['id']}", 'PATCH', body=body)
-    if managed_builds(updated) != builds:
-        raise ValueError('Could not finalize Nightly cleanup')
-    print(f"Removed {len(pending)} superseded Nightly downloads")
+    recover_inventory(remaining)
+    if pending or INVENTORY not in remaining:
+        save_inventory(release_id, builds, remaining)
+    if release['body'] != NIGHTLY_NOTES:
+        api(f'releases/{release_id}', 'PATCH', body=NIGHTLY_NOTES)
+    print(f"Removed {len(obsolete)} superseded Nightly downloads")
 
 
 if __name__ == '__main__':

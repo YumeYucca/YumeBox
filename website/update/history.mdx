@@ -53,7 +53,7 @@ icon: clock
 
   ### Android
 
-  - 首次安装和升级统一使用一个 ARM64 APK，内置 GeoIP、GeoSite 和 ASN 数据。从 GitHub Releases 下载更新后会校验文件大小和 SHA-256。
+  - 首次安装和升级统一使用一个 ARM64 APK，内置 GeoIP、GeoSite 和 ASN 数据。
   - 在配置菜单打开「运行时配置」，可以查看当前生效的配置，也可以在启动前预览。关闭覆写后，YumeBox 将原始 YAML 直接交给 Mihomo。
   - 配置和覆写改用 Mihomo 的 YAML 解析器，保留 DNS 策略的匹配顺序，修复字符串字段中 `00123` 这类值丢失前导零的问题。
   - 设置中新增内核管理入口。精简了下载列表，可查看可用版本并卸载未使用的内核。
@@ -64,7 +64,7 @@ icon: clock
 
   ### 下载
 
-  - 下载页会为当前设备推荐安装包。PowerShell 和 Shell 安装脚本按系统与架构选择稳定版，校验 SHA-256 后再安装。
+  - 下载页会为当前设备推荐安装包。PowerShell 和 Shell 安装脚本按系统与架构选择稳定版。
   - Windows x64 和 ARM64 均提供 EXE 安装包和便携 ZIP。完整解压 ZIP 后，配置和设置保存在 `YumeBox.exe` 旁的 `data` 目录。
   - Linux x64 和 ARM64 提供 DEB、RPM、AppImage 和 tar.gz。macOS 为 Intel 和 Apple 芯片分别提供 DMG、PKG 和 ZIP，安装包未经 Apple 公证。
   - [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) 在同一页面保留各平台的最新构建，稳定版按版本号单独发布。

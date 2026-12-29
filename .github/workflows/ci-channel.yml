@@ -170,7 +170,7 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          DOWNLOAD_CATALOG_PATH: download-catalog.json
+          DOWNLOAD_CATALOG_PATH: ${{ vars.DOWNLOAD_CATALOG_REPO != '' && 'download-catalog.json' || '' }}
         run: python3 scripts/release/nightly.py
       - uses: ./.github/actions/publish-download-catalog
         if: steps.publish.outputs.published == 'true' && vars.DOWNLOAD_CATALOG_REPO != ''
@@ -179,7 +179,7 @@ jobs:
           deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           manifest: download-catalog.json
       - name: Verify public catalog and remove superseded downloads
-        if: steps.publish.outputs.published == 'true'
+        if: steps.publish.outputs.published == 'true' && vars.DOWNLOAD_CATALOG_REPO != ''
         env:
           GH_TOKEN: ${{ github.token }}
           DOWNLOAD_CATALOG_PATH: download-catalog.json

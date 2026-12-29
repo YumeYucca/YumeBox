@@ -112,7 +112,7 @@ class FeedTest(unittest.TestCase):
         nightly = openwrt_feed.nightly
         remote = {}
         builds = {}
-        release = dict(id=7, tag_name='pre-release', prerelease=True, draft=False)
+        release = dict(id=7, tag_name='pre-release', prerelease=True, draft=False, body=nightly.NIGHTLY_NOTES)
 
         def upload(request):
             for name, source in request['sources'].items():
@@ -122,6 +122,7 @@ class FeedTest(unittest.TestCase):
         with (tempfile.TemporaryDirectory() as tmp, chdir(tmp),
               patch.object(nightly, 'api', side_effect=AssertionError('Unexpected GitHub API call')),
               patch.object(nightly, 'find_release', return_value=release),
+              patch.object(nightly, 'managed_builds', return_value=builds),
               patch.object(openwrt_feed, 'feed_assets', return_value=remote),
               patch.object(openwrt_feed, 'request_upload', side_effect=upload) as uploads,
               patch.object(openwrt_feed, 'commit_catalog') as commits):
@@ -129,7 +130,6 @@ class FeedTest(unittest.TestCase):
             for quick, code, group in [(False, 42, nightly.OPENWRT_EXTRA), (True, 43, 'pages')]:
                 version = dict(VERSION, channel='nightly', code=code, quick=quick)
                 builds[group] = dict(code=code, run='123', files={})
-                release['body'] = nightly.notes(builds)
                 public = Path('public')
                 public.mkdir()
                 for name in feed_files(version):

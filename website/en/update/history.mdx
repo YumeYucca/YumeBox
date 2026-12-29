@@ -53,7 +53,7 @@ icon: clock
 
   ### Android
 
-  - One ARM64 APK includes GeoIP, GeoSite and ASN data for new installs and updates. YumeBox verifies the size and SHA-256 of each update downloaded from GitHub Releases.
+  - One ARM64 APK includes GeoIP, GeoSite and ASN data for new installs and updates.
   - Open Runtime config from a profile's menu to inspect the active configuration or preview it before starting. With overrides off, YumeBox passes the original YAML through to Mihomo.
   - Profiles and overrides now use Mihomo’s YAML parser. This preserves the order of DNS policies and keeps values such as `00123` intact when a field expects a string.
   - Manage downloaded cores in Settings. The simplified download picker shows available builds, and you can remove cores that are not in use.
@@ -64,7 +64,7 @@ icon: clock
 
   ### Downloads
 
-  - The download page recommends a package for your device. PowerShell and shell installers select the stable build for your system and architecture and verify its SHA-256 before installation.
+  - The download page recommends a package for your device. PowerShell and shell installers select the stable build for your system and architecture.
   - Windows x64 and ARM64 each have an EXE installer and a portable ZIP. Extract the entire ZIP to keep profiles and settings in the `data` folder beside `YumeBox.exe`.
   - Linux x64 and ARM64 builds come as DEB, RPM, AppImage and tar.gz. macOS offers DMG, PKG and ZIP for Intel and Apple silicon. The macOS packages are not notarized by Apple.
   - [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) keeps the latest build for each platform on one page. Stable versions remain available under their own tags.

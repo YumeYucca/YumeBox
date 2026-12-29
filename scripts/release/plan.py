@@ -51,26 +51,16 @@ def stable_download_links(tag):
     ]
 
 
-def checksum_links(repo, tag, filenames):
-    url = f'https://github.com/{repo}/releases/download/{tag}'
-    return ' · '.join(f'[{name}]({url}/{name})' for name in filenames)
-
-
 def report(version, *, links=False, scope='all', openwrt_full=True):
     tag = release_tag(version)
-    verification = verification_files(version)
     nightly = version.get('channel') == 'nightly'
     if links:
         if nightly:
             return NIGHTLY_NOTES + '\n'
-        repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
-        lines = stable_download_links(tag)
-        lines += ['', f"{tag} · Build {version['code']}"]
-        lines += ['', checksum_links(repo, tag, verification)]
-        return '\n'.join(lines) + '\n'
+        return '\n'.join(stable_download_links(tag)) + '\n'
 
     packages = release_groups(version, scope, openwrt_full=openwrt_full)
-    packages['Checksums' if nightly else 'Checksums and key'] = verification
+    packages['Checksums' if nightly else 'Checksums and key'] = verification_files(version)
     total = sum(map(len, packages.values()))
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
     if nightly:
