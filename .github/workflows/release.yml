@@ -63,7 +63,10 @@ jobs:
 
   check-openwrt:
     needs: plan
-    if: inputs.channel == 'stable' && vars.PUBLISH_OPENWRT_REPO == 'true'
+    # Preview the same signing environment on Moe without building or publishing.
+    if: >-
+      vars.PUBLISH_OPENWRT_REPO == 'true' &&
+      (inputs.channel == 'stable' || (github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'))
     uses: ./.github/workflows/openwrt-publish.yml
     secrets: inherit
     with:
@@ -108,7 +111,8 @@ jobs:
   release:
     needs: [packages, web, sign-openwrt]
     if: >-
-      !cancelled() && needs.packages.result == 'success' && needs.web.result == 'success' &&
+      !cancelled() && inputs.channel == 'stable' &&
+      needs.packages.result == 'success' && needs.web.result == 'success' &&
       (needs.sign-openwrt.result == 'success' ||
        (vars.PUBLISH_OPENWRT_REPO != 'true' && needs.sign-openwrt.result == 'skipped'))
     permissions:
