@@ -18,10 +18,10 @@ export const YumeHome = ({ locale, copy, features, children }) => {
   ];
   const installs = [
     { id: "android", label: copy.apk, href: "https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect" },
-    { id: "windows", label: copy.manual, shell: "PowerShell", instructions: copy.winScript },
-    { id: "macos", label: copy.macDownload, shell: "Terminal", instructions: copy.macScript },
-    { id: "linux", label: copy.linuxDownload, shell: "Shell", instructions: copy.linuxScript },
-    { id: "openwrt", label: copy.routerDownload, shell: "SSH", instructions: copy.routerScript },
+    { id: "windows", label: copy.manual, instructions: copy.winScript },
+    { id: "macos", label: copy.macDownload, instructions: copy.macScript },
+    { id: "linux", label: copy.linuxDownload },
+    { id: "openwrt", label: copy.routerDownload, instructions: copy.routerScript },
     { id: "web", label: copy.webOpen, href: "https://yumeyucca.github.io/YumeBox/webpage/" },
   ];
 
@@ -70,8 +70,7 @@ export const YumeHome = ({ locale, copy, features, children }) => {
             <h2 id="install-title">{copy.install}</h2>
             <a href={base + "/guide/install"}>{copy.installGuide} <HomeIcon name="external" size={16} /></a>
           </div>
-          <p className="install-note">{copy.stableNote}<a href={packages + "?channel=nightly"}>{copy.nightly}</a>{copy.noteEnd}</p>
-          {installs.map(({ id, label, href, shell, instructions }) => {
+          {installs.map(({ id, label, href, instructions }) => {
             const system = systems.find(item => item.id === id);
             const command = snippets.find(item => item?.props?.["data-platform"] === id);
             return (
@@ -83,14 +82,9 @@ export const YumeHome = ({ locale, copy, features, children }) => {
                   </a>
                   <p>{copy[id]}</p>
                   {id === "web" && <a href={packages + "#web"}>{copy.webZip}</a>}
-                  {command && (
-                    <details>
-                      <summary>{copy.script} · {shell}</summary>
-                      <p>{instructions}</p>
-                      {command.props.children}
-                      {id === "openwrt" && <p>{copy.feed}</p>}
-                    </details>
-                  )}
+                  {instructions && <p>{instructions}</p>}
+                  {command?.props.children}
+                  {id === "openwrt" && <p>{copy.feed}</p>}
                 </div>
               </article>
             );

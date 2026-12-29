@@ -873,13 +873,9 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 .yb-site .quick-install h3 { font: 500 20px/1.4 var(--font-display); }
 .yb-site .quick-install article > div { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
-.yb-site .quick-install p { color: var(--text-2); }
+.yb-site .quick-install p { color: var(--text-2); overflow-wrap: anywhere; }
 .yb-site .quick-install a { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--brand); font-weight: 500; }
 .yb-site .quick-install a:hover { text-decoration: underline; }
-.yb-site .quick-install summary { cursor: pointer; color: var(--brand); width: fit-content; padding-block: 4px; }
-.yb-site .quick-install summary:hover { text-decoration: underline; }
-.yb-site .quick-install details p { margin-top: 8px; overflow-wrap: anywhere; }
-.yb-site .quick-install .install-note { margin-bottom: 24px; font-size: 14px; color: var(--text-3); }
 .yb-site .quick-install .code-block { margin: 6px 0 0; border-color: var(--stroke); border-radius: 10px; }
 .yb-site .quick-install [data-component-part="code-block-root"] { background: var(--surface) !important; border-radius: inherit; }
 .yb-site .quick-install pre {

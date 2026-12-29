@@ -1,3 +1,7 @@
+## 赞助商
+
+感谢 **Fengdu API Hub** 为本项目赞助 AI Token 额度！**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
+
 <div align="center">
   <img src="Yume.svg" width="96" height="96" alt="">
 
@@ -19,18 +23,17 @@ YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、
 
 ## 快速安装
 
-- [![Android APK](https://img.shields.io/badge/Android-APK-27854a?logo=android&logoColor=white)](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect) Android 13 及以上，ARM64。点击徽章下载 APK，打开后按提示安装。
-- [![Windows EXE / ZIP](https://img.shields.io/badge/Windows-EXE%20%7C%20ZIP-0078D4)](https://yumebox.yumeyuka.moe/guide/download#windows) 选择 x64 或 ARM64，运行 EXE 安装，或解压 ZIP 使用便携版。
-- [![macOS DMG / PKG](https://img.shields.io/badge/macOS-DMG%20%7C%20PKG-555555?logo=apple&logoColor=white)](https://yumebox.yumeyuka.moe/guide/download#macos) 按 Apple 芯片或 Intel 选择 DMG，打开后将 YumeBox 拖入「应用程序」。安装包未经 Apple 公证。
-- [![Linux DEB / RPM / AppImage](https://img.shields.io/badge/Linux-DEB%20%7C%20RPM%20%7C%20AppImage-B65300?logo=linux&logoColor=white)](https://yumebox.yumeyuka.moe/guide/download#linux) 支持 x64 和 ARM64。下方脚本会自动选择适合当前发行版的安装包。
-- [![OpenWrt opkg / apk](https://img.shields.io/badge/OpenWrt-opkg%20%7C%20apk-0072A5?logo=openwrt&logoColor=white)](https://yumebox.yumeyuka.moe/guide/download#openwrt) 支持 24.10、25.12 和 SNAPSHOT。按固件与 CPU 架构选择压缩包。安装后在 LuCI 的「服务 → YumeBox」中启动。
-- [![Web](https://img.shields.io/badge/Web-Dashboard-6253BD?logo=webassembly&logoColor=white)](https://yumeyucca.github.io/YumeBox/webpage/) 在浏览器中连接已运行的 Mihomo 控制器，无需安装客户端。 [下载 ZIP 自行部署](https://yumebox.yumeyuka.moe/guide/download#web)
+### Android
 
-> [!NOTE]
-> 以下命令默认安装稳定版。若你的平台还没有稳定版，可手动下载 [Nightly 测试版](https://yumebox.yumeyuka.moe/guide/download?channel=nightly)。
+[下载 Android APK](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
 
-<details>
-<summary><strong>Windows</strong> · 一键安装 (PowerShell)</summary>
+需要 Android 13 或更高版本及 ARM64 设备。下载后打开 APK，按提示安装。
+
+### Windows
+
+[手动下载 Windows 安装包](https://yumebox.yumeyuka.moe/guide/download#windows)
+
+选择 x64 或 ARM64，运行 EXE 安装，或解压 ZIP 使用便携版。
 
 打开 PowerShell，运行以下命令为当前用户安装。
 
@@ -38,10 +41,11 @@ YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 ```
 
-</details>
+### macOS
 
-<details>
-<summary><strong>macOS</strong> · 一键安装 (Terminal)</summary>
+[下载 macOS 安装包](https://yumebox.yumeyuka.moe/guide/download#macos)
+
+按 Apple 芯片或 Intel 选择 DMG，打开后将 YumeBox 拖入「应用程序」。安装包未经 Apple 公证。
 
 在终端运行，脚本会选择匹配芯片的 PKG 并安装到 `/Applications`。
 
@@ -50,22 +54,22 @@ installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/i
   sh -c "$installer" yumebox-install
 ```
 
-</details>
+### Linux
 
-<details>
-<summary><strong>Linux</strong> · 一键安装 (Shell)</summary>
+[下载 Linux 安装包](https://yumebox.yumeyuka.moe/guide/download#linux)
 
-用普通用户打开终端，运行以下命令。脚本会按发行版和架构选择 DEB、RPM 或 AppImage。
+支持 x64 和 ARM64。以普通用户在终端运行以下命令，脚本会根据发行版选择 DEB、RPM 或 AppImage。
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
 
-</details>
+### OpenWrt
 
-<details>
-<summary><strong>OpenWrt</strong> · 一键安装 (SSH)</summary>
+[下载 OpenWrt 安装包](https://yumebox.yumeyuka.moe/guide/download#openwrt)
+
+支持 24.10、25.12 和 SNAPSHOT。按固件与 CPU 架构选择压缩包。安装后在 LuCI 的「服务 → YumeBox」中启动。
 
 通过 SSH 以 root 登录路由器后运行。此命令安装独立包，不添加软件源。
 
@@ -76,11 +80,11 @@ installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/in
 
 如需通过签名软件源更新，将命令末尾的 `--archive` 换成 `--feed-only`，再从 LuCI 安装 `luci-app-yumebox`。
 
-</details>
+### Web
 
-## 赞助商
+[打开 Web 面板](https://yumeyucca.github.io/YumeBox/webpage/) · [下载 ZIP 自行部署](https://yumebox.yumeyuka.moe/guide/download#web)
 
-感谢 **Fengdu API Hub** 为本项目赞助 AI Token 额度！**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
+在浏览器中连接已运行的 Mihomo 控制器，无需安装客户端。
 
 ## 快速安装
 
