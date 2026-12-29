@@ -23,64 +23,64 @@
 
 ## Быстрая установка
 
-### Android
+- ### Android
 
-На устройстве ARM64 с Android 13 или новее [скачайте APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) и откройте его для установки.
+  На устройстве ARM64 с Android 13 или новее [скачайте APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) и откройте его для установки.
 
-### Windows
+- ### Windows
 
-**Вручную** — [скачайте пакет для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#windows) и запустите EXE. Для переносной версии распакуйте ZIP целиком.
+  **Вручную** — [скачайте пакет для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#windows) и запустите EXE. Для переносной версии распакуйте ZIP целиком.
 
-**Или через PowerShell** — выполните команду для установки от имени текущего пользователя.
+  **Или через PowerShell** — выполните команду для установки от имени текущего пользователя.
 
-```powershell
-irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
-```
+  ```powershell
+  irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+  ```
 
-### macOS
+- ### macOS
 
-**Вручную** — [скачайте DMG для Apple silicon или Intel](https://yumebox.yumeyuka.moe/ru/guide/download#macos), откройте его и перетащите YumeBox в «Программы».
+  **Вручную** — [скачайте DMG для Apple silicon или Intel](https://yumebox.yumeyuka.moe/ru/guide/download#macos), откройте его и перетащите YumeBox в «Программы».
 
-**Или через Терминал** — скрипт выберет PKG для вашего Mac и установит приложение в `/Applications`.
+  **Или через Терминал** — скрипт выберет PKG для вашего Mac и установит приложение в `/Applications`.
 
-```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
-```
+  ```sh
+  installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+    sh -c "$installer" yumebox-install
+  ```
 
-Пакеты для macOS не прошли нотариальное заверение Apple.
+  Пакеты для macOS не прошли нотариальное заверение Apple.
 
-### Linux
+- ### Linux
 
-**С помощью скрипта** — выполните команду от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage в зависимости от дистрибутива и архитектуры.
+  **С помощью скрипта** — выполните команду от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage в зависимости от дистрибутива и архитектуры.
 
-```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
-```
+  ```sh
+  installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+    sh -c "$installer" yumebox-install
+  ```
 
-**Или вручную** — [скачайте пакет Linux для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#linux).
+  **Или вручную** — [скачайте пакет Linux для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#linux).
 
-### OpenWrt
+- ### OpenWrt
 
-Поддерживаются 24.10, 25.12 и SNAPSHOT. После установки откройте «Службы → YumeBox» в LuCI.
+  Поддерживаются 24.10, 25.12 и SNAPSHOT. После установки откройте «Службы → YumeBox» в LuCI.
 
-**Через SSH** — войдите на маршрутизатор как `root` и выполните команду. Пакеты установятся без добавления репозитория.
+  **Через SSH** — войдите на маршрутизатор как `root` и выполните команду. Пакеты установятся без добавления репозитория.
 
-```sh
-installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  ash -c "$installer" yumebox-install --archive
-```
+  ```sh
+  installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+    ash -c "$installer" yumebox-install --archive
+  ```
 
-**Или вручную** — [скачайте архив для своей прошивки и архитектуры](https://yumebox.yumeyuka.moe/ru/guide/download#openwrt) и следуйте [инструкции по установке без сети](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt).
+  **Или вручную** — [скачайте архив для своей прошивки и архитектуры](https://yumebox.yumeyuka.moe/ru/guide/download#openwrt) и следуйте [инструкции по установке без сети](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt).
 
-Чтобы использовать подписанный репозиторий, замените в команде выше `--archive` на `--feed-only`, затем установите `luci-app-yumebox` в LuCI.
+  Чтобы использовать подписанный репозиторий, замените в команде выше `--archive` на `--feed-only`, затем установите `luci-app-yumebox` в LuCI.
 
-### Web
+- ### Web
 
-[Открыть веб-панель](https://yumeyucca.github.io/YumeBox/webpage/) · [Скачать ZIP для своего сервера](https://yumebox.yumeyuka.moe/ru/guide/download#web)
+  [Открыть веб-панель](https://yumeyucca.github.io/YumeBox/webpage/) · [Скачать ZIP для своего сервера](https://yumebox.yumeyuka.moe/ru/guide/download#web)
 
-Подключитесь к работающему контроллеру Mihomo в браузере. Устанавливать клиент не нужно.
+  Подключитесь к работающему контроллеру Mihomo в браузере. Устанавливать клиент не нужно.
 
 ## Быстрая установка
 
