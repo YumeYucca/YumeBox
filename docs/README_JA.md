@@ -19,25 +19,41 @@ YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [My
 
 ## インストール方法
 
-スクリプトは安定版のみをインストールします。安定版がまだない場合は、[Nightly 版](https://yumebox.yumeyuka.moe/ja/guide/download?channel=nightly)を手動でダウンロードしてください。
+- [![Android APK](https://img.shields.io/badge/Android-APK-27854a?logo=android&logoColor=white)](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect) Android 13 以降の ARM64 端末向けです。バッジから APK をダウンロードし、開いてインストールします。
+- [![Windows EXE / ZIP](https://img.shields.io/badge/Windows-EXE%20%7C%20ZIP-0078D4)](https://yumebox.yumeyuka.moe/ja/guide/download#windows) x64 または ARM64 を選び、EXE を実行するか、ポータブル版の ZIP を展開します。
+- [![macOS DMG / PKG](https://img.shields.io/badge/macOS-DMG%20%7C%20PKG-555555?logo=apple&logoColor=white)](https://yumebox.yumeyuka.moe/ja/guide/download#macos) Apple シリコンまたは Intel 用の DMG を開き、YumeBox を「アプリケーション」にドラッグします。Apple の公証は受けていません。
+- [![Linux DEB / RPM / AppImage](https://img.shields.io/badge/Linux-DEB%20%7C%20RPM%20%7C%20AppImage-B65300?logo=linux&logoColor=white)](https://yumebox.yumeyuka.moe/ja/guide/download#linux) x64 と ARM64 に対応。下のスクリプトがディストリビューションに合うパッケージを選択します。
+- [![OpenWrt opkg / apk](https://img.shields.io/badge/OpenWrt-opkg%20%7C%20apk-0072A5?logo=openwrt&logoColor=white)](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt) ファームウェア（24.10、25.12、SNAPSHOT）と CPU に合うアーカイブを選びます。インストール後は LuCI の「サービス → YumeBox」から起動します。
+- [![Web](https://img.shields.io/badge/Web-Dashboard-6253BD?logo=webassembly&logoColor=white)](https://yumeyucca.github.io/YumeBox/webpage/) ブラウザーから起動済みの Mihomo コントローラーに接続します。クライアントのインストールは不要です。 [セルフホスト用 ZIP をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#web)
 
-### Android
+> [!NOTE]
+> 以下のコマンドは既定で安定版をインストールします。安定版がまだない場合は、[Nightly 版](https://yumebox.yumeyuka.moe/ja/guide/download?channel=nightly)を手動でダウンロードしてください。
 
-[Android APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+<details>
+<summary><strong>Windows</strong> · 自動インストール (PowerShell)</summary>
 
-Android 13 以降の ARM64 端末が必要です。ダウンロードした APK を開き、画面の指示に従ってください。
-
-### Windows
-
-[Windows 版を手動でダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)
-
-お使いの環境に合う x64 または ARM64 の EXE を実行します。PowerShell から現在のユーザー向けにインストールすることもできます。
+PowerShell で次のコマンドを実行すると、現在のユーザー向けにインストールされます。
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 ```
 
-### Linux
+</details>
+
+<details>
+<summary><strong>macOS</strong> · 自動インストール (Terminal)</summary>
+
+ターミナルで実行すると、Mac に合った PKG が選択され、`/Applications` にインストールされます。
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong> · 自動インストール (Shell)</summary>
 
 一般ユーザーでターミナルを開き、次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動で選択します。
 
@@ -45,6 +61,22 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+</details>
+
+<details>
+<summary><strong>OpenWrt</strong> · 自動インストール (SSH)</summary>
+
+SSH でルーターに root としてログインし、以下を実行します。フィードは追加されません。
+
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
+
+署名付きフィードから更新するには、末尾の `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
+
+</details>
 
 ## スポンサー
 

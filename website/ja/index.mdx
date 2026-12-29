@@ -29,6 +29,7 @@ mode: custom
 import { YumeHome } from "/snippets/YumeHome.jsx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <YumeHome
   locale="ja"
@@ -38,9 +39,23 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
     apk: "Android APK をダウンロード",
     android: "Android 13 以降の ARM64 端末が必要です。ダウンロードした APK を開き、画面の指示に従ってください。",
     manual: "Windows 版を手動でダウンロード",
-    windows: "お使いの環境に合う x64 または ARM64 の EXE を実行します。PowerShell から現在のユーザー向けにインストールすることもできます。",
-    linux: "一般ユーザーでターミナルを開き、次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動で選択します。",
-    stableNote: "スクリプトは安定版のみをインストールします。安定版がまだない場合は、",
+    windows: "x64 または ARM64 を選び、EXE を実行するか、ポータブル版の ZIP を展開します。",
+    macos: "Apple シリコンまたは Intel 用の DMG を開き、YumeBox を「アプリケーション」にドラッグします。Apple の公証は受けていません。",
+    linux: "x64 と ARM64 に対応。下のスクリプトがディストリビューションに合うパッケージを選択します。",
+    openwrt: "ファームウェア（24.10、25.12、SNAPSHOT）と CPU に合うアーカイブを選びます。インストール後は LuCI の「サービス → YumeBox」から起動します。",
+    web: "ブラウザーから起動済みの Mihomo コントローラーに接続します。クライアントのインストールは不要です。",
+    macDownload: "macOS 版をダウンロード",
+    linuxDownload: "Linux 版をダウンロード",
+    routerDownload: "OpenWrt パッケージをダウンロード",
+    webOpen: "Web ダッシュボードを開く",
+    webZip: "セルフホスト用 ZIP をダウンロード",
+    script: "自動インストール",
+    winScript: "PowerShell で次のコマンドを実行すると、現在のユーザー向けにインストールされます。",
+    macScript: "ターミナルで実行すると、Mac に合った PKG が選択され、/Applications にインストールされます。",
+    linuxScript: "一般ユーザーでターミナルを開き、次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動で選択します。",
+    routerScript: "SSH でルーターに root としてログインし、以下を実行します。フィードは追加されません。",
+    feed: "署名付きフィードから更新するには、末尾の --archive を --feed-only に置き換えて実行し、LuCI で luci-app-yumebox をインストールします。",
+    stableNote: "以下のコマンドは既定で安定版をインストールします。安定版がまだない場合は、",
     nightly: "Nightly 版",
     noteEnd: "を手動でダウンロードしてください。",
     hero: ["高性能なプロキシを","美しい UI で。"],
@@ -88,7 +103,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
   <div data-platform="windows">
     <InstallWindows />
   </div>
+  <div data-platform="macos">
+    <InstallUnix />
+  </div>
   <div data-platform="linux">
     <InstallUnix />
+  </div>
+  <div data-platform="openwrt">
+    <InstallOpenWrt />
   </div>
 </YumeHome>

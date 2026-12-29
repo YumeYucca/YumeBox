@@ -29,6 +29,7 @@ mode: custom
 import { YumeHome } from "/snippets/YumeHome.jsx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <YumeHome
   locale="zh-Hans"
@@ -38,9 +39,23 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
     apk: "下载 Android APK",
     android: "需要 Android 13 或更高版本及 ARM64 设备。下载后打开 APK，按提示安装。",
     manual: "手动下载 Windows 安装包",
-    windows: "按系统架构选择 x64 或 ARM64 的 EXE，双击安装。也可以在 PowerShell 中运行以下命令，为当前用户安装。",
-    linux: "用普通用户打开终端，运行以下命令。脚本会按发行版和架构选择 DEB、RPM 或 AppImage。",
-    stableNote: "脚本只安装稳定版。如果你的平台还没有稳定版，可手动下载",
+    windows: "选择 x64 或 ARM64，运行 EXE 安装，或解压 ZIP 使用便携版。",
+    macos: "按 Apple 芯片或 Intel 选择 DMG，打开后将 YumeBox 拖入「应用程序」。安装包未经 Apple 公证。",
+    linux: "支持 x64 和 ARM64。下方脚本会自动选择适合当前发行版的安装包。",
+    openwrt: "支持 24.10、25.12 和 SNAPSHOT。按固件与 CPU 架构选择压缩包。安装后在 LuCI 的「服务 → YumeBox」中启动。",
+    web: "在浏览器中连接已运行的 Mihomo 控制器，无需安装客户端。",
+    macDownload: "下载 macOS 安装包",
+    linuxDownload: "下载 Linux 安装包",
+    routerDownload: "下载 OpenWrt 安装包",
+    webOpen: "打开 Web 面板",
+    webZip: "下载 ZIP 自行部署",
+    script: "一键安装",
+    winScript: "打开 PowerShell，运行以下命令为当前用户安装。",
+    macScript: "在终端运行，脚本会选择匹配芯片的 PKG 并安装到 /Applications。",
+    linuxScript: "用普通用户打开终端，运行以下命令。脚本会按发行版和架构选择 DEB、RPM 或 AppImage。",
+    routerScript: "通过 SSH 以 root 登录路由器后运行。此命令安装独立包，不添加软件源。",
+    feed: "如需通过签名软件源更新，将命令末尾的 --archive 换成 --feed-only，再从 LuCI 安装 luci-app-yumebox。",
+    stableNote: "以下命令默认安装稳定版。若你的平台还没有稳定版，可手动下载 ",
     nightly: "Nightly 测试版",
     noteEnd: "。",
     hero: ["高性能代理客户端，","也可以很好看"],
@@ -88,7 +103,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
   <div data-platform="windows">
     <InstallWindows />
   </div>
+  <div data-platform="macos">
+    <InstallUnix />
+  </div>
   <div data-platform="linux">
     <InstallUnix />
+  </div>
+  <div data-platform="openwrt">
+    <InstallOpenWrt />
   </div>
 </YumeHome>

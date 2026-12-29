@@ -16,6 +16,14 @@ export const YumeHome = ({ locale, copy, features, children }) => {
     { id: "web", name: "Web", icon: "web" },
     { id: "openwrt", name: "OpenWrt", icon: "openwrt" },
   ];
+  const installs = [
+    { id: "android", label: copy.apk, href: "https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect" },
+    { id: "windows", label: copy.manual, shell: "PowerShell", instructions: copy.winScript },
+    { id: "macos", label: copy.macDownload, shell: "Terminal", instructions: copy.macScript },
+    { id: "linux", label: copy.linuxDownload, shell: "Shell", instructions: copy.linuxScript },
+    { id: "openwrt", label: copy.routerDownload, shell: "SSH", instructions: copy.routerScript },
+    { id: "web", label: copy.webOpen, href: "https://yumeyucca.github.io/YumeBox/webpage/" },
+  ];
 
   const footerBanner = (
     <section className="wrapper download-banner">
@@ -63,27 +71,26 @@ export const YumeHome = ({ locale, copy, features, children }) => {
             <a href={base + "/guide/install"}>{copy.installGuide} <HomeIcon name="external" size={16} /></a>
           </div>
           <p className="install-note">{copy.stableNote}<a href={packages + "?channel=nightly"}>{copy.nightly}</a>{copy.noteEnd}</p>
-          <article>
-            <h3><HomeIcon name="phone" />Android</h3>
-            <div>
-              <a href="https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&amp;platform=android&amp;arch=arm64&amp;format=apk&amp;output=redirect">
-                <HomeIcon name="download" size={16} />{copy.apk}
-              </a>
-              <p>{copy.android}</p>
-            </div>
-          </article>
-          {snippets.map(section => {
-            const os = section?.props?.["data-platform"];
-            if (os !== "windows" && os !== "linux") return null;
+          {installs.map(({ id, label, href, shell, instructions }) => {
+            const system = systems.find(item => item.id === id);
+            const command = snippets.find(item => item?.props?.["data-platform"] === id);
             return (
-              <article key={os}>
-                <h3><HomeIcon name={os} />{os === "windows" ? "Windows" : "Linux"}</h3>
+              <article key={id}>
+                <h3><HomeIcon name={system.icon} />{system.name}</h3>
                 <div>
-                  {os === "windows" && (
-                    <a href={packages + "#windows"}><HomeIcon name="download" size={16} />{copy.manual}</a>
+                  <a href={href || packages + "#" + id}>
+                    <HomeIcon name={id === "web" ? "external" : "download"} size={16} />{label}
+                  </a>
+                  <p>{copy[id]}</p>
+                  {id === "web" && <a href={packages + "#web"}>{copy.webZip}</a>}
+                  {command && (
+                    <details>
+                      <summary>{copy.script} · {shell}</summary>
+                      <p>{instructions}</p>
+                      {command.props.children}
+                      {id === "openwrt" && <p>{copy.feed}</p>}
+                    </details>
                   )}
-                  <p>{copy[os]}</p>
-                  {section.props.children}
                 </div>
               </article>
             );

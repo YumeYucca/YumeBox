@@ -19,25 +19,41 @@ YumeBox for Windows, macOS and Linux uses [MyGo](https://github.com/egoist/mygo)
 
 ## Quick install
 
-The scripts install stable releases only. If your platform has no stable build yet, manually download a [Nightly build](https://yumebox.yumeyuka.moe/en/guide/download?channel=nightly).
+- [![Android APK](https://img.shields.io/badge/Android-APK-27854a?logo=android&logoColor=white)](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect) Android 13 or later on ARM64. Click the badge to download the APK, then open it to install.
+- [![Windows EXE / ZIP](https://img.shields.io/badge/Windows-EXE%20%7C%20ZIP-0078D4)](https://yumebox.yumeyuka.moe/en/guide/download#windows) Choose x64 or ARM64. Run the EXE or extract the portable ZIP.
+- [![macOS DMG / PKG](https://img.shields.io/badge/macOS-DMG%20%7C%20PKG-555555?logo=apple&logoColor=white)](https://yumebox.yumeyuka.moe/en/guide/download#macos) Choose the DMG for Apple silicon or Intel, open it and drag YumeBox into Applications. The packages are not notarized by Apple.
+- [![Linux DEB / RPM / AppImage](https://img.shields.io/badge/Linux-DEB%20%7C%20RPM%20%7C%20AppImage-B65300?logo=linux&logoColor=white)](https://yumebox.yumeyuka.moe/en/guide/download#linux) Supports x64 and ARM64. The script below selects the package for your distribution.
+- [![OpenWrt opkg / apk](https://img.shields.io/badge/OpenWrt-opkg%20%7C%20apk-0072A5?logo=openwrt&logoColor=white)](https://yumebox.yumeyuka.moe/en/guide/download#openwrt) Choose the archive for your CPU and firmware (24.10, 25.12 or SNAPSHOT). After installation, open Services → YumeBox in LuCI.
+- [![Web](https://img.shields.io/badge/Web-Dashboard-6253BD?logo=webassembly&logoColor=white)](https://yumeyucca.github.io/YumeBox/webpage/) Connect to an existing Mihomo controller in your browser. No client installation is required. [Download the ZIP to self-host](https://yumebox.yumeyuka.moe/en/guide/download#web)
 
-### Android
+> [!NOTE]
+> The commands below install stable releases by default. If your platform has no stable release yet, manually download a [Nightly build](https://yumebox.yumeyuka.moe/en/guide/download?channel=nightly).
 
-[Download Android APK](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+<details>
+<summary><strong>Windows</strong> · One-click install (PowerShell)</summary>
 
-Requires Android 13 or later on ARM64. Open the downloaded APK and follow the prompts.
-
-### Windows
-
-[Download the Windows installer](https://yumebox.yumeyuka.moe/en/guide/download#windows)
-
-Run the x64 or ARM64 EXE for your system, or use PowerShell to install for the current user.
+Run this in PowerShell to install for the current user.
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 ```
 
-### Linux
+</details>
+
+<details>
+<summary><strong>macOS</strong> · One-click install (Terminal)</summary>
+
+Run this in Terminal to install the PKG for your Mac in `/Applications`.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong> · One-click install (Shell)</summary>
 
 Run this in a terminal as a regular user. The script selects a DEB, RPM or AppImage for your distribution and architecture.
 
@@ -45,6 +61,22 @@ Run this in a terminal as a regular user. The script selects a DEB, RPM or AppIm
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+</details>
+
+<details>
+<summary><strong>OpenWrt</strong> · One-click install (SSH)</summary>
+
+Connect to the router over SSH as root. This command installs the standalone packages without adding a feed.
+
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
+
+For updates from a signed feed, replace `--archive` with `--feed-only`, then install `luci-app-yumebox` in LuCI.
+
+</details>
 
 ## Sponsors
 

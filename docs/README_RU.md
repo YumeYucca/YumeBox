@@ -19,25 +19,41 @@
 
 ## Быстрая установка
 
-Скрипты устанавливают только стабильные версии. Если для вашей системы такой версии ещё нет, скачайте вручную [сборку Nightly](https://yumebox.yumeyuka.moe/ru/guide/download?channel=nightly).
+- [![Android APK](https://img.shields.io/badge/Android-APK-27854a?logo=android&logoColor=white)](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect) Android 13 и новее на ARM64. Нажмите на значок, скачайте APK и откройте его для установки.
+- [![Windows EXE / ZIP](https://img.shields.io/badge/Windows-EXE%20%7C%20ZIP-0078D4)](https://yumebox.yumeyuka.moe/ru/guide/download#windows) Выберите x64 или ARM64. Запустите EXE или распакуйте переносную версию из ZIP.
+- [![macOS DMG / PKG](https://img.shields.io/badge/macOS-DMG%20%7C%20PKG-555555?logo=apple&logoColor=white)](https://yumebox.yumeyuka.moe/ru/guide/download#macos) Откройте DMG для Apple silicon или Intel и перетащите YumeBox в «Программы». Пакеты не прошли нотариальное заверение Apple.
+- [![Linux DEB / RPM / AppImage](https://img.shields.io/badge/Linux-DEB%20%7C%20RPM%20%7C%20AppImage-B65300?logo=linux&logoColor=white)](https://yumebox.yumeyuka.moe/ru/guide/download#linux) Поддерживаются x64 и ARM64. Скрипт ниже подберёт пакет для вашего дистрибутива.
+- [![OpenWrt opkg / apk](https://img.shields.io/badge/OpenWrt-opkg%20%7C%20apk-0072A5?logo=openwrt&logoColor=white)](https://yumebox.yumeyuka.moe/ru/guide/download#openwrt) Выберите архив для своей архитектуры и прошивки (24.10, 25.12 или SNAPSHOT). После установки откройте «Службы → YumeBox» в LuCI.
+- [![Web](https://img.shields.io/badge/Web-Dashboard-6253BD?logo=webassembly&logoColor=white)](https://yumeyucca.github.io/YumeBox/webpage/) Подключитесь к работающему контроллеру Mihomo в браузере. Устанавливать клиент не нужно. [Скачать ZIP для своего сервера](https://yumebox.yumeyuka.moe/ru/guide/download#web)
 
-### Android
+> [!NOTE]
+> По умолчанию команды устанавливают стабильную версию. Если для вашей системы её ещё нет, скачайте вручную [сборку Nightly](https://yumebox.yumeyuka.moe/ru/guide/download?channel=nightly).
 
-[Скачать APK для Android](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
+<details>
+<summary><strong>Windows</strong> · Автоматическая установка (PowerShell)</summary>
 
-Требуется Android 13 или новее на устройстве ARM64. Откройте APK и следуйте инструкциям.
-
-### Windows
-
-[Скачать установщик для Windows](https://yumebox.yumeyuka.moe/ru/guide/download#windows)
-
-Запустите EXE для x64 или ARM64 либо выполните команду в PowerShell для установки текущему пользователю.
+Выполните эту команду в PowerShell для установки от имени текущего пользователя.
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 ```
 
-### Linux
+</details>
+
+<details>
+<summary><strong>macOS</strong> · Автоматическая установка (Terminal)</summary>
+
+Запустите команду в Терминале. Скрипт выберет PKG для вашего Mac и установит приложение в `/Applications`.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  sh -c "$installer" yumebox-install
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong> · Автоматическая установка (Shell)</summary>
 
 Выполните команду в терминале от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage с учётом дистрибутива и архитектуры.
 
@@ -45,6 +61,22 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+</details>
+
+<details>
+<summary><strong>OpenWrt</strong> · Автоматическая установка (SSH)</summary>
+
+Подключитесь к маршрутизатору по SSH как root. Команда установит пакеты без добавления репозитория.
+
+```sh
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
+  ash -c "$installer" yumebox-install --archive
+```
+
+Для обновления из подписанного репозитория замените `--archive` на `--feed-only`, затем установите `luci-app-yumebox` в LuCI.
+
+</details>
 
 ## Спонсоры
 
