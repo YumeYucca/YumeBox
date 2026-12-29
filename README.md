@@ -25,6 +25,8 @@ Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! *
 
 ## Quick install
 
+The scripts look for a stable build first. If none is available for your device, type `y` to install a Nightly preview or press Enter to cancel.
+
 ### Android
 
 On an ARM64 device running Android 13 or later, [download the APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) and open it to install YumeBox.
@@ -33,11 +35,13 @@ On an ARM64 device running Android 13 or later, [download the APK](https://updat
 
 **Manual install** — [Download the x64 or ARM64 package](https://yumebox.yumeyuka.moe/en/guide/download#windows) and run the EXE. For the portable version, extract the entire ZIP.
 
-**Or use PowerShell** — Run this command to install for the current user.
+**PowerShell or Command Prompt** — Run this command to install for the current user.
 
 ```powershell
-irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+powershell.exe -NoProfile -Command "irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex"
 ```
+
+If you cloned the repository, run `.\install.cmd` from its root. Use `.\install.cmd -Nightly -VerifyOnly` to download and verify the preview without installing it.
 
 ### macOS
 
@@ -46,8 +50,7 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 **Or use Terminal** — The script selects the PKG for your Mac and installs YumeBox in `/Applications`.
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 The macOS packages are not notarized by Apple.
@@ -57,8 +60,7 @@ The macOS packages are not notarized by Apple.
 **Install with a script** — Run this as a regular user. The script selects a DEB, RPM or AppImage for your distribution and architecture.
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 **Or install manually** — [Download a Linux package for x64 or ARM64](https://yumebox.yumeyuka.moe/en/guide/download#linux).
@@ -70,8 +72,7 @@ Supports 24.10, 25.12 and SNAPSHOT. After installation, open Services → YumeBo
 **Install over SSH** — Log in to the router as `root` and run this command to install standalone packages without adding a feed.
 
 ```sh
-installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  ash -c "$installer" yumebox-install --archive
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && ash -c "$installer" yumebox-install --archive
 ```
 
 **Or install manually** — [Download the archive for your firmware and CPU](https://yumebox.yumeyuka.moe/en/guide/download#openwrt) and follow the [offline installation guide](https://yumebox.yumeyuka.moe/en/guide/install#openwrt).

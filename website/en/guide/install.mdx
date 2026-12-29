@@ -11,6 +11,8 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 See [Usage](/en/guide/usage) for why YumeBox puts the profile first.
 
+The scripts look for a stable build first. If none is available for your device, type `y` to install a Nightly preview or press Enter to cancel. For Nightly, use `-Nightly` with `install.cmd` or append `--nightly` to the Linux or OpenWrt command.
+
 ## Android
 
 [Download the APK](/en/download#android) on your phone, then open it and follow the prompts. You need an ARM64 device running Android 13 or later.
@@ -23,11 +25,13 @@ To update, install a newer APK with the same signature over the existing app.
 
 [Download the Windows installer](/en/download#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download#windows). Extract it before opening `YumeBox.exe`.
 
-### Install with PowerShell
+### Install with PowerShell or Command Prompt
 
-Run the command below in PowerShell. The script downloads and verifies the latest stable `EXE` for your native Windows architecture and installs it silently for the current user. It does not install the portable version.
+Run this command in PowerShell or Command Prompt. The script selects the Windows installer for your architecture, checks its SHA-256 hash and installs it for the current user.
 
 <InstallWindows />
+
+If you cloned the repository, run `.\install.cmd` from its root. Use `.\install.cmd -Nightly -VerifyOnly` to download and verify the preview without installing it.
 
 ## macOS
 

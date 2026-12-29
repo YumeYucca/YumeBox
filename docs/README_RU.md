@@ -25,6 +25,8 @@
 
 ## Быстрая установка
 
+Скрипты сначала ищут стабильную версию. Если её нет для вашего устройства, введите `y`, чтобы установить тестовую сборку Nightly, или нажмите Enter для отмены.
+
 ### Android
 
 На устройстве ARM64 с Android 13 или новее [скачайте APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) и откройте его для установки.
@@ -33,11 +35,13 @@
 
 **Вручную** — [скачайте пакет для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#windows) и запустите EXE. Для переносной версии распакуйте ZIP целиком.
 
-**Или через PowerShell** — выполните команду для установки от имени текущего пользователя.
+**PowerShell или командная строка** — выполните команду для установки от имени текущего пользователя.
 
 ```powershell
-irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+powershell.exe -NoProfile -Command "irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex"
 ```
+
+Если вы клонировали репозиторий, запустите `.\install.cmd` в его корне. Команда `.\install.cmd -Nightly -VerifyOnly` скачает и проверит сборку Nightly без установки.
 
 ### macOS
 
@@ -46,8 +50,7 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 **Или через Терминал** — скрипт выберет PKG для вашего Mac и установит приложение в `/Applications`.
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 Пакеты для macOS не прошли нотариальное заверение Apple.
@@ -57,8 +60,7 @@ installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/i
 **С помощью скрипта** — выполните команду от имени обычного пользователя. Скрипт выберет DEB, RPM или AppImage в зависимости от дистрибутива и архитектуры.
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 **Или вручную** — [скачайте пакет Linux для x64 или ARM64](https://yumebox.yumeyuka.moe/ru/guide/download#linux).
@@ -70,8 +72,7 @@ installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/i
 **Через SSH** — войдите на маршрутизатор как `root` и выполните команду. Пакеты установятся без добавления репозитория.
 
 ```sh
-installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  ash -c "$installer" yumebox-install --archive
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && ash -c "$installer" yumebox-install --archive
 ```
 
 **Или вручную** — [скачайте архив для своей прошивки и архитектуры](https://yumebox.yumeyuka.moe/ru/guide/download#openwrt) и следуйте [инструкции по установке без сети](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt).

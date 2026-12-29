@@ -11,6 +11,8 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 YumeBox がプロファイルを優先する理由は[使い方](/ja/guide/usage)をご覧ください。
 
+インストールスクリプトは最初に安定版を探します。対応する安定版がない場合は、`y` を入力するとテスト用の Nightly 版をインストールし、Enter だけを押すと中止します。Nightly 版を直接選ぶには、Windows では `.\install.cmd -Nightly` を実行し、Linux と OpenWrt ではコマンドの末尾に `--nightly` を付けます。
+
 ## Android
 
 スマートフォンで [APK をダウンロード](/ja/download#android)し、ファイルを開いて画面の指示に従います。Android 13 以上の ARM64 端末が必要です。
@@ -23,11 +25,13 @@ YumeBox がプロファイルを優先する理由は[使い方](/ja/guide/usage
 
 [Windows 版をダウンロード](/ja/download#windows)します。x64 または ARM64 の `EXE` を実行してください。ポータブル版は[ダウンロード一覧](/ja/guide/download#windows)から `ZIP` を取得し、すべて展開してから `YumeBox.exe` を開きます。
 
-### PowerShell で一括インストール
+### PowerShell またはコマンドプロンプトでインストール
 
-PowerShell で次のコマンドを実行します。Windows のネイティブアーキテクチャに合う最新の安定版 `EXE` をダウンロードして検証し、現在のユーザーにサイレントインストールします。ポータブル版は対象外です。
+PowerShell またはコマンドプロンプトで次のコマンドを実行します。スクリプトは Windows のアーキテクチャに合うインストーラーを選び、SHA-256 を検証してから現在のユーザー向けにサイレントインストールします。
 
 <InstallWindows />
+
+リポジトリをクローンした場合は、ルートで `.\install.cmd` を実行します。`.\install.cmd -Nightly -VerifyOnly` は Nightly 版のダウンロードと検証だけを行います。
 
 ## macOS
 

@@ -25,6 +25,8 @@ YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [My
 
 ## インストール方法
 
+インストールスクリプトは最初に安定版を探します。対応する安定版がない場合は、`y` を入力するとテスト用の Nightly 版をインストールし、Enter だけを押すと中止します。
+
 ### Android
 
 Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)し、開いてインストールします。
@@ -33,11 +35,13 @@ Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.
 
 **手動でインストール**　[x64 または ARM64 用のパッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)し、EXE を実行します。ポータブル版は ZIP をすべて展開します。
 
-**または PowerShell でインストール**　次のコマンドを実行すると、現在のユーザー向けにインストールされます。
+**PowerShell またはコマンドプロンプト**　次のコマンドで現在のユーザー向けにインストールします。
 
 ```powershell
-irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+powershell.exe -NoProfile -Command "irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex"
 ```
+
+リポジトリをクローンした場合は、ルートで `.\install.cmd` を実行します。`.\install.cmd -Nightly -VerifyOnly` は Nightly 版のダウンロードと検証だけを行います。
 
 ### macOS
 
@@ -46,8 +50,7 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 **またはターミナルでインストール**　Mac に合った PKG を自動で選択し、`/Applications` にインストールします。
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 macOS 用パッケージは Apple の公証を受けていません。
@@ -57,8 +60,7 @@ macOS 用パッケージは Apple の公証を受けていません。
 **スクリプトでインストール**　一般ユーザーで次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動選択します。
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 **または手動でインストール**　[x64 または ARM64 用の Linux パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)します。
@@ -70,8 +72,7 @@ installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/i
 **SSH でインストール**　ルーターに `root` としてログインし、次のコマンドを実行します。フィードは追加されません。
 
 ```sh
-installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  ash -c "$installer" yumebox-install --archive
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && ash -c "$installer" yumebox-install --archive
 ```
 
 **または手動でインストール**　[ファームウェアと CPU に合うアーカイブをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)し、[オフラインインストールの手順](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt)に従ってください。

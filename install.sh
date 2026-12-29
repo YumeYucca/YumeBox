@@ -7,14 +7,14 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 # Resolve a single release asset. Only an explicit HTTP 404 means it is absent.
 select_asset() {
-    url="$api&$1"
+    url="https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv&$1"
     if has curl; then
         status=$(curl -sS --proto '=https' -o .selection -w '%{http_code}' "$url") ||
-            die "Cannot query stable downloads: $1"
+            die "Cannot query $channel downloads: $1"
         case "$status" in
             200) ;;
             404) return 1 ;;
-            *) die "Cannot query stable downloads (HTTP $status): $1" ;;
+            *) die "Cannot query $channel downloads (HTTP $status): $1" ;;
         esac
     elif ! LC_ALL=C wget -O .selection "$url" 2>.response; then
         # OpenWrt uclient-fetch, BusyBox wget and GNU wget report HTTP failures differently.
@@ -22,7 +22,7 @@ select_asset() {
             return 1
         fi
         cat .response >&2
-        die "Cannot query stable downloads: $1"
+        die "Cannot query $channel downloads: $1"
     fi
     LC_ALL=C awk -F '\t' '
         NR == 1 && NF == 3 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ && $1 !~ /[.]$/ &&
@@ -30,11 +30,11 @@ select_asset() {
         length($3) == 64 && $3 ~ /^[a-f0-9]+$/ { valid = 1 }
         END { exit !(NR == 1 && valid) }
     ' .selection && IFS="$(printf '\t')" read -r file href sha256 < .selection ||
-        die "Invalid stable download response: $1"
+        die "Invalid $channel download response: $1"
 }
 
 download_verified() {
-    printf 'Downloading %s\n' "$file"
+    printf 'Downloading %s build: %s\n' "$channel" "$file"
     if has curl; then
         curl -fsSL --globoff --proto '=https' --proto-redir '=https' -o "$file" "$href" ||
             die "Cannot download $file"
@@ -46,7 +46,19 @@ download_verified() {
 }
 
 verified() {
-    select_asset "$1" || die "No matching stable download: $1"
+    if ! select_asset "$1"; then
+        [ "$channel" = stable ] || die "No Nightly build available for $2"
+        if [ "$verify" = yes ] || [ ! -t 0 ]; then
+            die "No stable release available for $2. Use --nightly to select a preview build."
+        fi
+        printf 'No stable release available for %s. Install a Nightly preview instead? [y/N] ' "$2" >&2
+        read -r answer || die 'Installation cancelled.'
+        case "$answer" in
+            y|Y|[Yy][Ee][Ss]) channel=nightly ;;
+            *) die 'Installation cancelled.' ;;
+        esac
+        select_asset "$1" || die "No Nightly build available for $2"
+    fi
     download_verified
 }
 
@@ -73,7 +85,7 @@ router() {
     fi
     case "$target" in
         feed-only)
-            verified 'asset=install.sh'
+            verified 'asset=install.sh' 'the OpenWrt package feed'
             [ "$verify" = yes ] || sh "$file" --feed-only
             return ;;
         auto)
@@ -84,7 +96,7 @@ router() {
             fi
             [ "$channel" = stable ] || die 'No signed Nightly feed is available. Use --archive for a standalone download.' ;;
     esac
-    verified "platform=openwrt&arch=$DISTRIB_ARCH&format=tar.gz&firmware=$series"
+    verified "platform=openwrt&arch=$DISTRIB_ARCH&format=tar.gz&firmware=$series" "OpenWrt $series $DISTRIB_ARCH"
     tar -xzf "$file"
     sha256sum -c SHA256SUMS
     [ "$verify" = no ] || return 0
@@ -133,7 +145,7 @@ desktop() {
         aarch64|arm64) arch=arm64 ;;
         *) die "Unsupported $os package architecture: $machine" ;;
     esac
-    verified "platform=$os&arch=$arch&format=$format"
+    verified "platform=$os&arch=$arch&format=$format" "$os $arch ($format)"
     [ "$verify" = no ] || return 0
     case "$format" in
         deb) as_root apt-get install -y "./$file" ;;
@@ -161,7 +173,7 @@ android() {
             *) die 'YumeBox for Android requires arm64-v8a' ;;
         esac
     fi
-    verified 'platform=android&arch=arm64&format=apk'
+    verified 'platform=android&arch=arm64&format=apk' 'Android ARM64'
     if [ "$verify" = no ]; then adb -s "$serial" install -r "$file"; fi
 }
 
@@ -180,7 +192,7 @@ main() {
             --android|--feed-only|--archive)
                 [ "$target" = auto ] || die 'Choose one target'
                 target=${1#--} ;;
-            *) die 'Usage: sh install.sh [--verify-only] [--web NEW_DIRECTORY | --android | [--nightly] [--feed-only | --archive]]' ;;
+            *) die 'Usage: sh install.sh [--verify-only] [--nightly] [--web NEW_DIRECTORY | --android | --feed-only | --archive]' ;;
         esac
         shift
     done
@@ -188,11 +200,6 @@ main() {
         feed-only|archive)
             [ -r /etc/openwrt_release ] || die 'This option requires OpenWrt' ;;
     esac
-    if [ "$channel" = nightly ]; then
-        [ -r /etc/openwrt_release ] || die '--nightly requires OpenWrt'
-        case "$target" in auto|feed-only|archive) ;; *) die '--nightly requires an OpenWrt target' ;; esac
-    fi
-    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
     work=$(mktemp -d /tmp/yumebox.XXXXXXXX)
     trap 'rm -rf "$work"' EXIT
     cd "$work"
@@ -200,7 +207,7 @@ main() {
         auto) if [ -r /etc/openwrt_release ]; then router; else desktop; fi ;;
         feed-only|archive) router ;;
         web)
-            verified 'platform=web&format=zip'
+            verified 'platform=web&format=zip' 'Web'
             [ "$verify" = no ] || return 0
             mkdir "$root" || die 'Choose a new Web directory'
             unzip -q "$file" -d "$root"

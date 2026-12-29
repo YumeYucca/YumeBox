@@ -11,6 +11,8 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 YumeBox 的配置优先原则见[使用](/guide/usage)。
 
+安装脚本优先查找稳定版。如果你的设备还没有稳定版，输入 `y` 安装每夜测试版，直接回车取消。要直接选每夜版，Windows 运行 `.\install.cmd -Nightly`，Linux 和 OpenWrt 在安装命令末尾加 `--nightly`。
+
 ## Android
 
 在手机上[下载 APK](/download#android)，打开并按提示安装。需要 Android 13 或更新版本及 ARM64 设备。
@@ -23,11 +25,13 @@ YumeBox 的配置优先原则见[使用](/guide/usage)。
 
 [下载 Windows 安装包](/download#windows)，选择 x64 或 ARM64，运行 `EXE` 按提示安装。便携版在[下载列表](/guide/download#windows)，解压整个 `ZIP` 后打开 `YumeBox.exe`。
 
-### PowerShell 一键安装
+### PowerShell 或命令提示符一键安装
 
-在 PowerShell 中执行以下命令。脚本会按 Windows 的原生架构下载并校验最新稳定版 `EXE`，为当前用户静默安装，不安装便携版。
+在 PowerShell 或命令提示符中运行以下命令。脚本会按系统架构选择 Windows 安装包，校验 SHA-256 后为当前用户静默安装。
 
 <InstallWindows />
+
+已克隆仓库时，直接在仓库根目录运行 `.\install.cmd`。只想下载并校验每夜版时，运行 `.\install.cmd -Nightly -VerifyOnly`，不会安装。
 
 ## macOS
 

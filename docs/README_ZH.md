@@ -25,6 +25,8 @@ YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、
 
 ## 快速安装
 
+安装脚本优先查找稳定版。如果你的设备还没有稳定版，输入 `y` 安装每夜测试版，直接回车取消。
+
 ### Android
 
 在 Android 13 及以上的 ARM64 设备上[下载 APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)，打开后按提示安装。
@@ -33,11 +35,13 @@ YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、
 
 **手动安装**　[下载 x64 或 ARM64 安装包](https://yumebox.yumeyuka.moe/guide/download#windows)，运行 EXE。使用便携版时，完整解压 ZIP 即可。
 
-**或用 PowerShell 一键安装**　运行以下命令，为当前用户安装。
+**PowerShell 或命令提示符**　在任一窗口粘贴下面这行命令，为当前用户安装。
 
 ```powershell
-irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
+powershell.exe -NoProfile -Command "irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex"
 ```
+
+已克隆仓库时，直接在仓库根目录运行 `.\install.cmd`。只想下载并校验每夜版时，运行 `.\install.cmd -Nightly -VerifyOnly`，不会安装。
 
 ### macOS
 
@@ -46,8 +50,7 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 **或用终端一键安装**　脚本会自动选择匹配的 PKG 并安装到 `/Applications`。
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 macOS 安装包未经 Apple 公证。
@@ -57,8 +60,7 @@ macOS 安装包未经 Apple 公证。
 **一键安装**　以普通用户在终端运行以下命令，脚本会根据发行版和架构选择 DEB、RPM 或 AppImage。
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  sh -c "$installer" yumebox-install
+installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && sh -c "$installer" yumebox-install
 ```
 
 **或手动安装**　[下载适用于 x64 或 ARM64 的 Linux 安装包](https://yumebox.yumeyuka.moe/guide/download#linux)。
@@ -70,8 +72,7 @@ installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/i
 **SSH 一键安装**　以 `root` 登录路由器，运行以下命令安装独立包，不添加软件源。
 
 ```sh
-installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
-  ash -c "$installer" yumebox-install --archive
+installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) && ash -c "$installer" yumebox-install --archive
 ```
 
 **或手动安装**　按固件版本和 CPU 架构[下载压缩包](https://yumebox.yumeyuka.moe/guide/download#openwrt)，按[离线安装指南](https://yumebox.yumeyuka.moe/guide/install#openwrt)安装。
