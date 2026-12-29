@@ -1,114 +1,105 @@
 ---
 title: Usage
 sidebarTitle: Usage
-description: Learn which settings come from your profile, when YumeBox supplies missing values and why the same profile can behave differently across devices.
+description: Keep your rules when a subscription updates, see which defaults Mihomo supplies, and choose when to override a setting for one profile or one device.
 icon: book-open
 ---
 
-**Your profile comes first.** You can share subscriptions, proxy groups, rules and DNS policy across devices. A subscription containing only proxies and rules won’t cause YumeBox to turn on DNS, sniffing, TUN or proxy ports automatically.
+If your subscription already has the proxies, rules and DNS settings you want, you can use it as it is. YumeBox follows your profile by default. It won't open port `7890` just because you left out `mixed-port`, or turn on sniffing for you.
 
-A profile tells the core how to handle traffic it receives. The device determines how traffic reaches the core. Android can supply a VPN interface, a desktop app may need a proxy port, and a router needs a path for LAN traffic. This explains why a successful latency test alone cannot confirm that an app is using the proxy.
+When you do need a change, decide where it should apply. To connect directly to Baidu whenever you use a particular subscription, attach a rule to that profile. If an app on your computer always connects to `127.0.0.1:7890`, set the mixed port on that computer.
 
-## Working with profiles
+## Keep a rule when your subscription updates
 
-Import a subscription or a local YAML file and keep its settings initially. Choose where to save a change based on how widely it should apply.
-
-| Goal | Where to make the change | What happens on update |
-| --- | --- | --- |
-| Track the subscription | Inherit the profile and leave extra fields blank | New values take effect |
-| Add a direct rule to one profile | Attach a [YAML override](/en/override/yaml) with `rules-start` | The rule is reapplied to that profile only |
-| Keep local apps on `127.0.0.1:7890` | Set the desktop mixed port override | It stays at `7890` across profiles, even if they specify another port |
-| Use `7890` only when the key is missing | Use the JavaScript example below | An explicit value always survives the script |
-
-Overrides change the runtime copy. Editing a downloaded subscription directly can lose your changes at the next refresh.
-
-## Who supplies missing values?
-
-This profile disables the mixed port and TUN, records an MTU for later use and enables DNS without specifying upstream servers.
+The next subscription refresh can overwrite edits to the downloaded YAML file. Save the following as a separate [YAML override](/en/override/yaml) and enable it for the profile you want to change.
 
 ```yaml
-mixed-port: 0
-dns:
-  enable: true
-tun:
-  enable: false
-  mtu: 1400
+rules-start:
+  - DOMAIN-SUFFIX,baidu.com,DIRECT
 ```
 
-| Scenario | Result | Reason |
+In rule mode, Mihomo checks rules from top to bottom. `rules-start` puts your rule first. Requests to Baidu and its subdomains go directly to the destination. Other requests still follow the subscription's rules. Whenever the subscription updates, YumeBox puts your rule above the new rules and leaves the downloaded file intact.
+
+A plain `rules` key replaces the entire list. Use `rules-end` to insert a rule just before the final `MATCH`. See [how fields merge](/en/override/yaml/fields) for other lists.
+
+## What happens if you leave a field out?
+
+The core usually supplies a default. These values apply to the Mihomo Alpha version bundled with YumeBox. Other cores may differ.
+
+| Field | Default | What this means |
 | --- | --- | --- |
-| Desktop with inherited settings | Mixed port and TUN stay off | `0` and `false` are explicit values |
-| App-managed Root TUN on Android | TUN on, MTU `1400` | The app creates the interface. Omit `mtu` to use the app setting, initially `1500` |
-| Android VPN | TUN on, MTU `1500` | The core must match the interface Android created |
-| OpenWrt with TProxy | Mixed port off, separate transparent listener | Forwarding LAN traffic needs its own inbound without exposing a manual proxy |
+| `port`, `socks-port`, `mixed-port` | `0` | The HTTP, SOCKS and mixed ports stay closed. Check for an open port before configuring a proxy manually. |
+| `allow-lan`, `bind-address` | `false`, `*` | Only local apps can use these ports, even though the address shows `*`. |
+| `mode` | `rule` | The core follows the profile's routing rules. |
+| `ipv6`, `dns.ipv6` | `true`, `false` | The core allows IPv6 connections. Its DNS resolver skips IPv6 results by default. |
+| `dns.enable`, `sniffer.enable` | Both `false` | DNS and sniffing are off. |
+| `tun.enable`, `tun.stack` | `false`, `mips` | Choosing a stack alone doesn't start TUN. |
+| `tun.auto-route`, `tun.auto-detect-interface` | Both `true` | When TUN runs, the core adds routes and detects the outbound interface. |
+| `tun.dns-hijack` | `[0.0.0.0:53]` | This DNS target has no effect while TUN is off. |
 
-In every case Mihomo can supply `dns.nameserver`. With DNS enabled, an explicit `nameserver: []` clears the list and fails validation. **Omitting, disabling and clearing a setting have different effects.**
+**An empty list clears a setting.** If you enable DNS and omit `nameserver`, Mihomo uses `https://doh.pub/dns-query` and `tls://223.5.5.5:853`. If you set `nameserver: []`, you remove both upstream servers and the profile fails validation.
 
-### Common Mihomo defaults
+## Why does the same profile behave differently across devices?
 
-These values come from the bundled Mihomo Alpha before platform adjustments. Other cores may differ.
+A successful latency test means the core can reach a proxy. For a browser request to use that proxy, the device must send the request to the core and the matching rule must select the proxy.
 
-| Omitted field | Core default | What it means |
-| --- | --- | --- |
-| `port`, `socks-port`, `mixed-port`, `redir-port`, `tproxy-port` | `0` | These ports stay closed. A system proxy needs a usable listener |
-| `allow-lan`, `bind-address` | `false`, `*` | Check LAN access even if the bind address is a wildcard |
-| `mode`, `ipv6` | `rule`, `true` | Global IPv6 and DNS IPv6 are separate |
-| `dns.enable`, `dns.ipv6` | 均为 `false` | Preset resolvers alone do not enable DNS |
-| `dns.nameserver` | `https://doh.pub/dns-query`, `tls://223.5.5.5:853` | Specify your own upstreams if required |
-| `sniffer.enable` | `false` | Suboptions such as `parse-pure-ip` do not start sniffing |
-| `tun.enable`, `tun.stack` | `false`, `mips` | Choosing a stack alone does not enable TUN |
-| `tun.auto-route`, `tun.auto-detect-interface` | 均为 `true` | These settings matter when TUN is active |
-| `tun.dns-hijack` | `[0.0.0.0:53]` | Android VPN handles this target separately |
+<Tabs>
+  <Tab title="Android">
+    **The MTU depends on who creates the interface.** If you set `tun.mtu: 1400`, Android VPN uses `1500` and app-managed Root TUN uses `1400`.
 
-## Platform settings and defaults
+    - **VPN** must match the interface Android creates. VPN needs that interface even with `tun.enable: false`. Android manages routes so the core doesn't add them twice. By default, VPN keeps only the DNS targets you explicitly list in `tun.dns-hijack`. The app's DNS hijacking option can intercept DNS requests on port 53 only if the profile enables DNS.
+    - **Root TUN** normally requires TUN enabled in the profile or a named TUN listener. With **Let the app manage TUN**, the app enables TUN. It uses the app's MTU setting, initially `1500`, only if you omit `mtu`. Your profile also takes precedence for the stack and routes.
+    - **eBPF** requires a `type: ebpf` entry in `listeners`, supplied by the profile or an override. Startup fails if the entry is missing or TUN is active.
 
-### VPN and Root modes on Android
+    For the VPN system HTTP proxy, Android tries `mixed-port` first and then `port`. If neither is usable, the app leaves the system proxy unset.
 
-| Mode | How to follow the profile | What the app does |
-| --- | --- | --- |
-| VPN | Leave overrides unchecked and turn off DNS hijacking and the system proxy if unwanted. | Android supplies the interface, addresses, MTU and per-app routing. VPN still needs the interface even with `tun.enable: false`. |
-| Root TUN | Turn off **Let the app manage TUN** and enable TUN in the profile or provide a named TUN listener. | Managed mode forces TUN on. The profile wins for stack, MTU and routing. App settings fill gaps. A second named TUN conflicts. |
-| eBPF | Supply a `type: ebpf` listener through the profile or an enabled override. | Startup fails if the listener is missing or TUN is active. The app never creates the listener for you. |
+    In Root mode or when you select HTTP for the controller, you may see a random local port even if the profile omits the address. When the core supports it, YumeBox sets up that loopback address and a secret to manage the core.
 
-Android owns VPN routing and app selection. The core keeps the configured stack but disables its own automatic routing, redirection and interface detection. The adapter drops the implicit wildcard DNS target and keeps explicit ones. The app can supply the wildcard when both profile DNS and VPN DNS hijacking are on.
+    Android stores provider files separately for each subscription even when no overrides are attached. If a non-inline provider has a URL but no `path`, liboverride generates a filename from the URL so subscriptions don't overwrite each other's cached files.
 
-Normal startup can also adjust provider paths and controller endpoints. VPN DNS hijacking requires DNS enabled in the profile. The system HTTP proxy tries `mixed-port`, then `port`, and stays unset if neither is usable.
+    **Disable All Overrides** also skips these path changes, app-managed Root TUN, extra VPN DNS hijacking and the VPN system HTTP proxy. VPN still needs the Android interface, and the core still applies its defaults.
+  </Tab>
 
-Turn on **Settings → Network Settings → Disable All Overrides** to skip these optional changes and managed Root TUN. VPN still needs system routing and an interface. The app still needs a control channel, and core defaults still apply.
+  <Tab title="Desktop">
+    Windows, macOS and Linux follow your profile's mixed port, LAN access, routing mode and TUN settings by default. Seeing `7890` in settings doesn't mean the core is listening on that port.
 
-### Desktop network overrides
+    To enable TUN and keep the profile's other TUN settings, override only the TUN switch. Overriding TUN options also changes top-level `ipv6` and, on Linux, `tun.auto-redirect`. To change only the MTU, set just `tun.mtu` in a YAML override.
 
-Clear the default YAML override, disable attached overrides and turn off all five overrides for mixed port, LAN access, routing mode, TUN enablement and TUN options. The `7890` shown in settings does not automatically open a port.
+    If the port stays the same when you switch profiles, check the mixed port override. It applies to every profile on this computer.
+  </Tab>
 
-**TUN enablement and TUN options are separate.** The options apply only when TUN is active and also overwrite top-level `ipv6`. Linux also handles `auto-redirect`. To preserve the profile’s IPv6 setting, turn off the options override and use YAML to change just the fields you need.
+  <Tab title="OpenWrt">
+    If the router can reach a proxy but LAN devices still connect directly, check that they use the router as their gateway. Importing a subscription with just proxies and rules leaves LAN traffic alone.
 
-### OpenWrt and LuCI
+    **TUN.** If you set only `tun.enable: true`, Mihomo supplies the other defaults. YumeBox doesn't pick the LAN interface or change dnsmasq for you. Check the routes and interface lists. In LuCI, leave an interface field blank to inherit the list or enter `[]` to clear it.
 
-- **Follow the profile.** Turn off transparent proxying, choose to follow the profile and leave input fields blank. The service leaves missing `mixed-port`, `dns`, `sniffer` and `tun` keys absent. Saved network settings persist across profile switches.
-- **TUN.** If you supply only `tun.enable: true`, Mihomo provides its defaults. YumeBox does not select a LAN interface or configure dnsmasq automatically. Set routing and interfaces in the profile or LuCI as needed.
-- **Transparent proxy.** The service disables top-level TUN in the runtime copy. It reuses an appropriate port or compatible listener. If missing, it searches for a free port starting at `7892` for TCP Redirect or `7895` for TProxy and creates a dedicated listener as needed. Explicit port conflicts fail validation. For traffic originating on the router, a missing or zero `routing-mark` becomes `22850`. You can leave `allow-lan` off.
+    **Transparent proxy.** The router needs a port to receive forwarded traffic. YumeBox reuses a suitable port or compatible listener in the profile. If neither exists, it creates a dedicated listener on a free port. The search starts at `7892` for TCP Redirect and `7895` for TProxy. If a port you specified is busy, the service reports an error. You can leave `allow-lan` off.
 
-A separate transparent listener avoids exposing manual proxy ports. Disabling TUN prevents double interception. The outbound mark keeps the router from intercepting its own proxy traffic. A conflicting `22851` is rejected. In interface lists, `[]` clears the list while a blank field inherits it.
+    The service disables TUN in the runtime copy to avoid intercepting traffic twice. When proxying the router's own traffic, it sets `routing-mark` to `22850` if the value is missing or `0`. This keeps outbound requests from looping back into the proxy. The reserved mark `22851` causes a conflict.
+  </Tab>
 
-**Controller settings vary by platform.** During normal startup, the Android Mihomo adapter resets controller listeners. In Root mode or when HTTP is selected, it can supply a random loopback port and secret if no HTTP address is set and the core supports it. Desktop preserves HTTP and TLS settings and uses a private pipe or Unix socket. LuCI also uses a private socket. The standalone web dashboard connects to an existing core. The host device applies the profile and startup settings.
+  <Tab title="Web">
+    The standalone dashboard connects to a running core. If a port or rule changed, check the profile and overrides on the device running that core.
 
-## How liboverride applies changes
+    LuCI uses a local socket on the router, so you can keep `9090` closed. LuCI leaves any HTTP or TLS controller you configured in place.
+  </Tab>
+</Tabs>
 
-<Note>
-  **Inheriting** a setting preserves the value or leaves the key absent. A **fallback** supplies a value under specific conditions. An **override** can replace an existing value, including `false`, `0` or an empty list.
-</Note>
+## Advanced overrides
 
-1. **Read the source.** Android and desktop share the Rust compiler behind liboverride. With no active overrides, the compiler preserves the source, using decrypted content for encrypted profiles.
-2. **Apply changes in order.** Desktop and OpenWrt apply the default YAML override first, followed by the enabled files for the profile. Android starts with the enabled profile files. Each script receives the previous result. The default override applies to every profile and can replace existing values.
-3. **Prepare the platform.** Network settings, controller access and virtual interfaces can change the result.
+### How liboverride applies changes
 
-OpenWrt uses a separate Go and QuickJS helper. The example above works on the router. Scripts cannot access the filesystem or fetch remote content there.
+On Android and desktop, liboverride runs enabled YAML and JavaScript overrides in order. Each receives the previous result. OpenWrt uses a separate tool that prevents scripts from accessing local files or the network.
 
-**Why did a provider path change without an override?** During normal startup, Android separately calls liboverride to prepare provider files. It resolves `proxy-providers` and `rule-providers` paths under the profile directory. For a non-inline provider with a URL but no `path`, it derives a filename from the URL. These launch-only changes may be absent from the runtime document.
+With no overrides enabled, liboverride keeps the original document. Mihomo supplies the DNS, sniffing and TUN defaults in the table.
 
-## Set a port only when the key is missing
+Desktop and OpenWrt apply the default YAML override first, then the files enabled for this profile. Android starts with the files enabled for the profile. Device settings can still change the result.
 
-Attach this [JavaScript override](/en/override/js-override) as `fallback.js` to the target profile. It preserves `0` in the example above, whereas a YAML override of `mixed-port: 7890` would reopen the port.
+For example, a subscription specifies `1080`, the default override sets `7890`, and a profile override sets `8080`. That gives you `8080`. If you also set the desktop mixed port override to `8888`, connect your app to `8888`.
+
+### Use port 7890 only when the profile omits it
+
+The default YAML override applies to every profile, even when the key already exists. To respect an explicit port, including `0` to keep it closed, save this as `fallback.js` and attach it as a [JavaScript override](/en/override/js-override).
 
 ```js
 function main(profile) {
@@ -119,18 +110,17 @@ function main(profile) {
 }
 ```
 
-The script checks whether the key exists. A check like `if (!profile["mixed-port"])` would also replace an explicit `0`. Before enabling it, check that the port is free and review `allow-lan` and `bind-address` to see which devices can connect. Skip the script to keep the subscription as supplied.
+The script adds `7890` only when `mixed-port` is missing. It preserves `0` and `1080`. To check the original value, run it before other port changes and clear the mixed port from the default override and device settings.
 
-To check the original subscription, run it before any other override that sets the port and remove the key from the default YAML override.
+<Note>
+  Scripts can read your profile. Only use scripts you trust. Check that the port is free and review `allow-lan` and `bind-address` to avoid exposing the proxy to other devices.
+</Note>
 
-<Tip>
-  Use `-end` to append to a list. `listeners-merge` and `include-uid-merge` under `tun` replace their lists, while `dns-hijack-merge` appends. See [field behavior](/en/override/yaml/fields).
-</Tip>
+## Check what took effect
 
-## Check the effective configuration
+Compare the subscription with **Runtime config** on Android or `/var/run/yumebox/config.yaml` on OpenWrt.
 
-Check the original key first, then the enabled overrides in order. If the result still differs, compare the platform settings with a real connection’s matched rule and outbound. Remove credentials before sharing excerpts.
+- If a value changed, check the default override, the profile's overrides and the device's network settings in that order.
+- If the core shows a value absent from the file, check the core defaults. For example, seeing `0.0.0.0:53` alone doesn't tell you whether TUN is on.
 
-Compare the original profile with **Runtime config** on the Android profile card or `/var/run/yumebox/config.yaml` on OpenWrt. Then check network settings and the running core. Launch arguments, the VPN interface and core defaults may be absent from the document.
-
-If a YAML override fails to parse or a script throws an exception, compilation stops. Disable the failing file and re-enable overrides one at a time. See [applying overrides](/en/override/overview) and [JavaScript overrides](/en/override/js-override).
+To check a particular site, open it and search for its domain in **Connections**. Look at the matched rule and proxy chain. With the Baidu rule above, the chain should show `DIRECT`.
