@@ -29,12 +29,6 @@ gpg --batch --with-colons --list-secret-keys | awk -F: -v expected="$fpr" '
 ' || { echo 'Expected only the YumeBox signing subkey' >&2; exit 1; }
 rpmkeys --dbpath "$GNUPGHOME/rpmdb" --import "$pub"
 
-verify_rpm() {
-    local result
-    result=$(LC_ALL=C rpmkeys --dbpath "$GNUPGHOME/rpmdb" --checksig --verbose "$1")
-    grep -Eq 'Signature.*: OK' <<<"$result"
-}
-
 sign() {
     gpg --batch --pinentry-mode error --local-user "$fpr" --digest-algo SHA256 --armor "$@"
 }
@@ -43,10 +37,12 @@ verify() {
     gpgv --keyring "$GNUPGHOME/archive.gpg" "$@"
 }
 
-mkdir repository
-cp "$pub" repository/
-dist=repository/apt/dists/stable
-mkdir -p repository/apt/pool
+if [[ ${PUBLISH_LINUX_REPO:-false} == true ]]; then
+    mkdir repository
+    cp "$pub" repository/
+    dist=repository/apt/dists/stable
+    mkdir -p repository/apt/pool
+fi
 for arch in amd64 arm64; do
     case "$arch" in amd64) cpu=x86_64 ;; arm64) cpu=aarch64 ;; esac
     deb="publish/YumeBox-linux-$arch-$TAG.deb"
@@ -64,7 +60,10 @@ for arch in amd64 arm64; do
     rpmsign --define "__gpg /usr/bin/gpg" --define "_gpg_name $fpr" \
         --define "_gpg_digest_algo sha256" \
         --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode error" --addsign "$rpm"
-    verify_rpm "$rpm"
+    # Require both signatures and digests. RPM 6 changed the verbose output format.
+    rpmkeys --dbpath "$GNUPGHOME/rpmdb" --define '_pkgverify_level all' --checksig --verbose "$rpm"
+
+    [[ ${PUBLISH_LINUX_REPO:-false} == true ]] || continue
     mkdir "repository/apt/pool/$arch"
     cp "$deb" "repository/apt/pool/$arch/"
     index="$dist/main/binary-$arch"
@@ -90,6 +89,8 @@ unset MYGO_UPDATER_PRIVATE_KEY
 sign --detach-sign publish/SHA256SUMS
 verify publish/SHA256SUMS.asc publish/SHA256SUMS
 cp "$pub" publish/
+
+[[ ${PUBLISH_LINUX_REPO:-false} == true ]] || exit 0
 apt-ftparchive -o APT::FTPArchive::Release::Origin=YumeYucca \
     -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
     -o 'APT::FTPArchive::Release::Architectures=amd64 arm64' \

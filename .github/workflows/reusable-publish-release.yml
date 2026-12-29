@@ -41,6 +41,7 @@ jobs:
       CHANNEL: ${{ fromJSON(inputs.version).channel }}
       TAG: ${{ inputs.release_tag }}
       OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
+      PUBLISH_LINUX_REPO: ${{ github.repository == 'YumeYucca/YumeBox' && vars.PUBLISH_LINUX_REPO == 'true' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -89,11 +90,13 @@ jobs:
             jq -e --slurpfile prev previous.json '.code > $prev[0].code and .keys == $prev[0].keys and
               (($prev[0].targets - .targets) | length == 0)' publish/feed.json
           fi
-      - name: Prepare repository tools
+      - name: Prepare signing tools
         run: |
+          tools=(rpm gnupg python3-cryptography)
+          if [[ $PUBLISH_LINUX_REPO == true ]]; then tools+=(apt-utils createrepo-c); fi
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends rpm gnupg apt-utils createrepo-c python3-cryptography
-      - name: Sign both RPMs, final checksums and repository indexes
+          sudo apt-get install -y --no-install-recommends "${tools[@]}"
+      - name: Sign and verify RPMs and final checksums
         env:
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
@@ -148,11 +151,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
       - name: Add the OpenWrt dashboard to the signed package site
+        if: env.PUBLISH_LINUX_REPO == 'true'
         uses: actions/download-artifact@v8.0.2
         with:
           name: openwrt
           path: repository/openwrt
       - name: Prepare the complete GitHub Pages site
+        id: site
+        if: env.PUBLISH_LINUX_REPO == 'true'
         run: |
           unzip -q "publish/YumeBox-web-$TAG.zip" -d repository/webpage
           cp desktop/packaging/linux/{index.html,yumebox.sources,yumebox.repo} repository/
@@ -175,24 +181,14 @@ jobs:
             echo '::error::Combined site exceeds the 1 GB GitHub Pages limit'
             exit 1
           fi
+          echo "web_index_sha256=$(sha256sum repository/webpage/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: distribution
           path: distribution/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7.0.2
-        if: vars.PUBLISH_LINUX_REPO != 'true'
-        with:
-          name: linux-repository
-          path: repository/
-          compression-level: 0
-          if-no-files-found: error
-      - name: Record the Web hash for the combined Pages deployment
-        id: site
-        if: github.repository == 'YumeYucca/YumeBox' && vars.PUBLISH_LINUX_REPO == 'true'
-        run: echo "web_index_sha256=$(sha256sum repository/webpage/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5.0.1
-        if: github.repository == 'YumeYucca/YumeBox' && vars.PUBLISH_LINUX_REPO == 'true'
+        if: env.PUBLISH_LINUX_REPO == 'true'
         with:
           path: repository/
           retention-days: 7
