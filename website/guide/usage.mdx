@@ -4,31 +4,44 @@ sidebarTitle: 使用
 icon: book-open
 ---
 
-哪些网站直连，哪些走代理，用哪个 DNS，都应该由你决定。你已经在配置里写明了自己的选择，客户端就不该擅自改动。这是 YumeBox 坚持**配置优先**的原因。
+YumeBox 以配置文件为核心，尽可能减少对原始配置的修改。你只需维护一份配置，即可在不同平台上使用相同的节点、分流规则和 DNS 设置。
 
-## 订阅与分流
+## 订阅
 
-包含节点、策略组和分流规则的完整订阅可以直接使用。如果订阅只提供节点，可以在 Mihomo 配置中通过[代理集合](https://wiki.metacubex.one/config/proxy-providers/)引入这些节点，自己管理策略组和分流规则。
+你可以导入本地配置文件，也可以通过订阅链接获取配置。多台设备使用同一订阅时，只需在订阅源修改一次，各台设备下次更新并加载配置后，改动就会生效。本地文件不会自动同步。
 
-例如，把几个视频网站的规则都指向「视频」策略组。以后换节点，只需在组里重新选择。即使换了订阅，也只需更新组里的节点来源，无需逐条修改规则。
+有些订阅提供完整配置，有些只提供节点。使用 Mihomo 时，可以通过[代理集合](https://wiki.metacubex.one/config/proxy-providers/)从订阅更新节点，自己管理策略组和分流规则。
 
-各台设备从同一地址更新配置后，就能用上新规则。直接导入的本地文件不会自动同步。
+## 分流
+
+在规则模式下，内核按顺序匹配请求，决定直连、使用代理或拒绝连接。
+
+多条规则可以共用一个策略组。例如，将几个视频网站的规则都指向「视频」组。以后只需在组内切换节点，无需逐条修改规则。
 
 ## 覆写
 
-如果只想调整现有订阅中的几条规则，可以把改动保存为[覆写](/override/overview)。更新订阅后，YumeBox 会重新应用这些改动，订阅原文保持不变。
+[覆写](/override/overview)用于单独保存你对配置的修改。更新订阅后，YumeBox 会将这些修改重新应用到最新的配置上，保留订阅原文。
 
-Android 和桌面端通过 liboverride 按顺序应用已启用的覆写。桌面端和 OpenWrt 的「默认覆写」对所有订阅生效，先于单份订阅的覆写执行。若只想补齐缺少的设置、保留已有值，可以参考 [JavaScript 覆写示例](/override/js-override/examples)。
+Android 和桌面端使用 liboverride 按顺序应用已启用的覆写。每份覆写都在上一份的结果上继续修改。
 
-## 平台差异
+桌面端和 OpenWrt 会先应用所有订阅共用的「默认覆写」，再应用当前订阅的覆写。如果只想在订阅缺少某个字段时补上默认值，可以参考 [JavaScript 覆写示例](/override/js-override/examples)。
 
-- **Android** 使用 VPN 时，由系统创建虚拟网卡。使用 Root TUN 时，默认沿用配置。启用应用托管后，YumeBox 会开启 TUN，并用应用设置补齐缺少的网卡和路由参数。
-- **桌面端** 可以单独设置系统代理、监听端口和 TUN，不影响其他设备。
-- **OpenWrt** 的 TUN 默认跟随配置。开启透明代理后，YumeBox 会关闭运行配置中的 TUN，优先复用已有监听器，缺少时才分配空闲端口。详见 [OpenWrt 使用指南](/guide/openwrt)。
-- **Web 面板** 连接已运行的内核，配置由运行内核的设备管理。
+## 网络设置
+
+分流规则决定请求的去向。设备的网络设置决定哪些请求会交给内核处理。
+
+| 平台 | 网络设置 |
+| --- | --- |
+| Android | VPN 使用系统创建的虚拟网卡。Root TUN 默认沿用配置。由应用管理 TUN 时，YumeBox 会启用 TUN，并补齐缺少的网卡和路由参数。 |
+| Windows、macOS、Linux | 系统代理、监听端口和 TUN 可在本机单独设置，不影响其他设备。 |
+| [OpenWrt](/guide/openwrt) | TUN 默认跟随配置。开启透明代理后，YumeBox 会在运行配置中关闭 TUN，优先使用已有端口或兼容的监听器，缺少时才分配空闲端口。 |
+| Web 面板 | 面板连接已运行的内核，网络设置由运行内核的设备管理。 |
 
 ## 内核文档
 
-配置中未指定的参数通常沿用内核默认值。具体字段、写法和支持范围请查阅所用内核的文档。
+配置中省略的参数通常使用内核默认值。具体字段和默认值请查阅所用内核的文档。
 
-[Mihomo 配置文档](https://wiki.metacubex.one/config/) · [Concord 兼容性说明](https://github.com/concord-net/concord/blob/main/docs/compatibility.md) · [clash-rs 配置手册](https://docs.oxi-proxy.dev/clash/zh/config/) · [meow-rs 配置文档](https://meow-rs.github.io/meow-rs/guide/guide/configuration)
+- [Mihomo 配置文档](https://wiki.metacubex.one/config/)
+- [Concord 兼容性说明](https://github.com/concord-net/concord/blob/main/docs/compatibility.md)
+- [clash-rs 配置手册](https://docs.oxi-proxy.dev/clash/zh/config/)
+- [meow-rs 配置文档](https://meow-rs.github.io/meow-rs/guide/guide/configuration)
