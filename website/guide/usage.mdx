@@ -1,112 +1,34 @@
 ---
 title: 使用
 sidebarTitle: 使用
-description: 了解 YumeBox 如何使用订阅中的配置，以及如何在更新订阅时保留自己的设置。
 icon: book-open
 ---
 
-YumeBox 遵循配置优先的原则。导入一份完整的 Mihomo 配置后，就可以沿用其中的节点、策略组、分流规则和 DNS 设置，无需在每台设备上重新配置。
+YumeBox 遵循配置优先的原则。只要内核兼容，手机、电脑和路由器就能共用一份配置，分流规则和 DNS 设置只需在一处维护。
 
-有些订阅只提供节点。导入这样的订阅后，YumeBox 不会自动添加分流规则，也不会替你开启 DNS、嗅探或 TUN。如果希望使用自己的分流方案，可以把规则单独保存为一份[覆写](/override/overview)，与订阅一起使用。
+## 订阅与分流
 
-## 订阅与覆写
+包含节点、策略组和分流规则的完整订阅可以直接使用。如果订阅只提供节点，可以在 Mihomo 配置中通过[代理集合](https://wiki.metacubex.one/config/proxy-providers/)引入这些节点，自己管理策略组和分流规则。
 
-更新订阅时，YumeBox 会重新下载配置文件。如果直接编辑下载的文件，下次更新就可能覆盖这些改动。覆写和订阅分开保存，每次加载配置时，YumeBox 都会在最新的订阅内容上应用已启用的覆写。
+例如，把几个视频网站的规则都指向「视频」策略组。以后换节点，只需在组里重新选择。即使换了订阅，也只需更新组里的节点来源，无需逐条修改规则。
 
-例如，如果只想让百度直连，其他网站仍按订阅里的规则分流，可以给这份订阅加上下面这段 [YAML 覆写](/override/yaml)。
+各台设备从同一地址更新配置后，就能用上新规则。直接导入的本地文件不会自动同步。
 
-```yaml
-rules-start:
-  - DOMAIN-SUFFIX,baidu.com,DIRECT
-```
+## 覆写
 
-在规则模式下，Mihomo 从上往下匹配规则。`rules-start` 把这条直连规则放在订阅规则之前，因此访问 `baidu.com` 及其子域名时会优先匹配到它。其余网站仍按订阅中的规则分流。即使订阅更新了整份规则列表，这条直连规则也会保留。
+如果只想调整现有订阅中的几条规则，可以把改动保存为[覆写](/override/overview)。更新订阅后，YumeBox 会重新应用这些改动，订阅原文保持不变。
 
-如果把 `rules-start` 写成 `rules`，就会用这一条规则替换订阅里的全部规则。其他字段的处理方式见[字段合并规则](/override/yaml/fields)。
+Android 和桌面端通过 liboverride 按顺序应用已启用的覆写。桌面端和 OpenWrt 的「默认覆写」对所有订阅生效，先于单份订阅的覆写执行。若只想补齐缺少的设置、保留已有值，可以参考 [JavaScript 覆写示例](/override/js-override/examples)。
 
-## 配置中的默认值
+## 平台差异
 
-配置文件不必列出所有可用的选项。对于没有指定的参数，YumeBox 通常沿用内核的默认值。
+- **Android** 使用 VPN 时，由系统创建虚拟网卡。使用 Root TUN 时，默认沿用配置。启用应用托管后，YumeBox 会开启 TUN，并用应用设置补齐缺少的网卡和路由参数。
+- **桌面端** 可以单独设置系统代理、监听端口和 TUN，不影响其他设备。
+- **OpenWrt** 的 TUN 默认跟随配置。开启透明代理后，YumeBox 会关闭运行配置中的 TUN，优先复用已有监听器，缺少时才分配空闲端口。详见 [OpenWrt 使用指南](/guide/openwrt)。
+- **Web 面板** 连接已运行的内核，配置由运行内核的设备管理。
 
-以 DNS 为例，Mihomo 默认关闭内置 DNS。配置中只写了 `dns.enable: true`，没有指定 `nameserver` 时，Mihomo 会使用预设的上游服务器。如果写成 `nameserver: []`，则表示清空上游服务器。此时 DNS 仍然开启，配置就无法通过校验。
+## 内核文档
 
-下表以 YumeBox 随附的 Mihomo Alpha 为例。不同版本的内核可能采用不同的默认值。
+配置中未指定的参数通常沿用内核默认值。具体字段、写法和支持范围请查阅所用内核的文档。
 
-| 配置项 | 默认值 |
-| --- | --- |
-| 路由模式 `mode` | `rule` |
-| HTTP、SOCKS 和混合端口 | `port`、`socks-port`、`mixed-port` 均为 `0`，即关闭 |
-| 局域网访问 | `allow-lan: false`，仅限本机连接 |
-| IPv6 | `ipv6: true`，内置 DNS 的 `dns.ipv6` 为 `false` |
-| 内置 DNS 和嗅探 | `dns.enable` 和 `sniffer.enable` 均为 `false` |
-| DNS 上游 `dns.nameserver` | `https://doh.pub/dns-query` 和 `tls://223.5.5.5:853` |
-| TUN | `tun.enable: false`，协议栈默认为 `mips` |
-| TUN 自动路由和出口网卡检测 | `tun.auto-route` 和 `tun.auto-detect-interface` 均为 `true` |
-| TUN 的 DNS 劫持目标 | `tun.dns-hijack` 默认为 `[0.0.0.0:53]` |
-
-从表中可以看到，TUN 默认关闭，但已经有了协议栈、路由和 DNS 劫持等设置。只有启用 TUN 后，这些设置才会生效。
-
-## 不同平台的代理方式
-
-分流规则决定请求进入内核后走哪个节点。至于哪些请求会进入内核，则取决于设备使用的代理方式。手机可以通过系统 VPN 处理应用流量，电脑上的软件可以直接连接本地代理端口，路由器还需要转发来自局域网设备的流量。
-
-### Android
-
-VPN 模式下，Android 负责创建虚拟网卡并管理路由。即使配置里没有 `tun`，YumeBox 也会把这张网卡交给内核使用。网卡的 MTU 固定为 `1500`，内核使用相同的值。VPN 默认只保留配置中明确指定的 DNS 劫持目标。应用提供的 DNS 劫持选项需要配合配置中的 `dns.enable: true` 使用。 Android 上的系统 HTTP 代理会优先使用 `mixed-port`，其次使用 `port`。两个端口都不可用时，YumeBox 会跳过这项设置。
-
-Root TUN 模式下，默认由配置决定如何创建网卡。配置需要启用 TUN，或提供一个命名的 TUN 监听器。如果选择「由应用管理 Tun」，YumeBox 会启用 TUN，并用应用设置补齐缺少的参数。例如，应用中设置的 MTU 为 `1500`，配置里写了 `1400`，实际使用的就是 `1400`。协议栈和路由参数也遵循这一原则。
-
-eBPF 模式要求配置或覆写在 `listeners` 中提供 `type: ebpf` 的监听器。缺少监听器或同时启用 TUN 时，内核无法以该模式启动。
-
-即使没有添加覆写，YumeBox 仍会为不同订阅分别保存节点和规则文件，避免缓存互相覆盖。对于提供了下载地址但没有指定 `path` 的非内联 Provider，应用会通过 liboverride 根据地址生成文件名。
-
-开启「禁用所有覆写」后，应用会跳过上述路径调整、Root TUN 托管，以及 VPN 模式下额外设置的 DNS 劫持和系统 HTTP 代理。Android VPN 仍需使用系统网卡，内核自身的默认值也仍然生效。
-
-### Windows、macOS 和 Linux
-
-桌面端默认沿用配置中的代理端口、局域网访问、路由模式和 TUN 设置。如果电脑上的软件一直使用 `127.0.0.1:7890`，可以在桌面端将混合端口固定为 `7890`。以后切换订阅时，这些软件就不需要跟着更换端口。
-
-TUN 开关和 TUN 参数可以分别覆写。如果只想启用 TUN，保留配置中的网卡和路由参数，只覆写开关即可。开启参数覆写还会影响顶层的 `ipv6`，在 Linux 上也会影响 `tun.auto-redirect`。
-
-### OpenWrt
-
-OpenWrt 默认沿用上传的配置。即使路由器本机可以正常连接节点，局域网设备的流量也未必经过代理。要让路由器转发这些流量，局域网设备需要以它为网关。
-
-使用 TUN 时，如果配置只指定了 `tun.enable: true`，其余参数由 Mihomo 按默认值处理。YumeBox 不会自动指定 LAN 接口或修改 dnsmasq。LuCI 中的接口列表留空表示沿用配置，填写 `[]` 表示清空列表。
-
-使用透明代理时，路由器需要一个接收转发流量的端口。YumeBox 会优先使用配置中已有的端口或兼容的监听器。没有可用设置时，TCP Redirect 从 `7892` 开始查找空闲端口，TProxy 从 `7895` 开始。服务会为它们创建独立的监听器，无需开放 HTTP 或混合端口。明确指定的端口被占用时，服务会报错。
-
-为避免重复处理同一份流量，透明代理会在运行配置中关闭 TUN。代理路由器本机的流量时，如果 `routing-mark` 缺失或为 `0`，服务会使用 `22850` 标记内核发出的请求，避免这些请求再次进入代理。`22851` 是保留值，不能用作出站标记。详见 [OpenWrt 使用指南](/guide/openwrt)。
-
-### 控制器与 Web 面板
-
-独立 Web 面板连接已经运行的内核。订阅、覆写和网络设置由运行内核的设备管理。LuCI 通过路由器本地的 Unix 套接字连接内核，无需额外开放 `9090` 端口。配置中已有的 HTTP 和 TLS 控制器仍然生效。
-
-Android 在 Root 模式下或使用 HTTP 通道时，也需要一个本机控制器地址。如果内核支持 HTTP 控制，而配置中没有指定地址，YumeBox 会分配一个随机的本机端口并生成密钥。
-
-## 覆写的执行顺序
-
-Android 和桌面端使用 liboverride 按顺序处理 YAML 和 JavaScript 覆写。每份覆写都在上一份的结果上继续修改。OpenWrt 使用独立的覆写工具，执行脚本时不能访问网络或本地文件。
-
-桌面端和 OpenWrt 的「默认覆写」会先应用到所有订阅，再应用各自绑定的覆写。Android 直接从当前订阅绑定的覆写开始。应用完覆写后，设备上单独指定的网络设置仍然有效。
-
-因此，在默认覆写里写入 `mixed-port: 7890`，会把订阅原有的混合端口也改成 `7890`。如果只想给没有指定端口的订阅补上这个值，可以用一份 [JavaScript 覆写](/override/js-override) 判断字段是否存在。
-
-```js
-function main(profile) {
-  if (!Object.prototype.hasOwnProperty.call(profile, "mixed-port")) {
-    profile["mixed-port"] = 7890;
-  }
-  return profile;
-}
-```
-
-这段脚本会保留订阅中已有的端口，也会保留 `mixed-port: 0`，因为 `0` 表示明确关闭混合端口。要让脚本读到订阅原值，请先从默认覆写中移除 `mixed-port`，再把脚本排在其他修改端口的覆写之前。如果设备上固定了混合端口，最终仍以设备设置为准。
-
-脚本可以读取订阅内容，请只使用可信来源的脚本。开放端口前还应检查 `allow-lan` 和 `bind-address`，确认哪些设备可以连接。
-
-## 查看运行配置
-
-在 Android 上，可以从订阅卡片打开「运行时配置」。在 OpenWrt 上，服务启动时使用的文件是 `/var/run/yumebox/config.yaml`。将它们与订阅原文对照，可以看到覆写修改了哪些内容。内核采用的默认值和系统提供的网卡参数不一定写在文件里。
-
-要确认某条规则是否生效，可以在访问网站后查看「连接」中的匹配规则和代理链路。例如，前面的直连规则生效后，访问 `www.baidu.com` 时会匹配 `baidu.com` 这条域名后缀规则，代理链路中会显示 `DIRECT`。
+[Mihomo 配置文档](https://wiki.metacubex.one/config/) · [Concord 兼容性说明](https://github.com/concord-net/concord/blob/main/docs/compatibility.md) · [clash-rs 配置手册](https://docs.oxi-proxy.dev/clash/zh/config/) · [meow-rs 配置文档](https://meow-rs.github.io/meow-rs/guide/guide/configuration)

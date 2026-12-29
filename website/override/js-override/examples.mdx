@@ -20,6 +20,21 @@ mixed-port: 10801 # [!code --]
 mixed-port: 7890 # [!code ++]
 ```
 
+## 补全混合端口
+
+只有配置中缺少 `mixed-port` 时，脚本才会补上 `7890`。已有的值会保留，包括表示关闭端口的 `0`。
+
+```js fallback.js icon="braces" lines
+function main(profile) {
+  if (!Object.prototype.hasOwnProperty.call(profile, "mixed-port")) {
+    profile["mixed-port"] = 7890;
+  }
+  return profile;
+}
+```
+
+脚本读到的是前面各份覆写处理后的结果。如果默认覆写已经指定了端口，脚本会保留那个值。使用前请确认端口空闲，并检查 `allow-lan` 和 `bind-address`。
+
 ## 按条件修改
 
 ```js 条件修改.js icon="braces" lines
