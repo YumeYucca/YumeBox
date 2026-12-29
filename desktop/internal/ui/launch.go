@@ -23,6 +23,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/appupdate"
@@ -133,7 +134,12 @@ func Launch(openStore func() (ports.Store, error), build appupdate.Build) error 
 		ready = true
 		a.startUpdates(build)
 		a.showWindow = show
-		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
+		opts := mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()}
+		if runtime.GOOS == "darwin" {
+			opts.Icon = resources.MacTrayIcon
+			opts.IconIsTemplate = true
+		}
+		tray, err := mygo.NewTray(opts)
 		if err != nil {
 			log.Print(err)
 		} else {

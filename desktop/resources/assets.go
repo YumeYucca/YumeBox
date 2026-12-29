@@ -26,6 +26,11 @@ import (
 //go:embed icon.png nav/*.svg nav/flags/*.svg nav/flags/other/*.svg icons/*.svg
 var Files embed.FS
 
+// MacTrayIcon is the cat from ic_logo_service.xml with no app icon background.
+//
+//go:embed tray-macos.png
+var MacTrayIcon []byte
+
 // OPPOSans and its license are distributed together, unmodified.
 //
 //go:embed "fonts/OPPO Sans 4.0.ttf"
