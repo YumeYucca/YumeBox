@@ -25,17 +25,13 @@ Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! *
 
 ### Android
 
-[Download Android APK](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
-
-Requires Android 13 or later on ARM64. Open the downloaded APK and follow the prompts.
+On an ARM64 device running Android 13 or later, [download the APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect) and open it to install YumeBox.
 
 ### Windows
 
-[Download the Windows installer](https://yumebox.yumeyuka.moe/en/guide/download#windows)
+**Manual install** — [Download the x64 or ARM64 package](https://yumebox.yumeyuka.moe/en/guide/download#windows) and run the EXE. For the portable version, extract the entire ZIP.
 
-Choose x64 or ARM64. Run the EXE or extract the portable ZIP.
-
-Run this in PowerShell to install for the current user.
+**Or use PowerShell** — Run this command to install for the current user.
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
@@ -43,42 +39,42 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 
 ### macOS
 
-[Download for macOS](https://yumebox.yumeyuka.moe/en/guide/download#macos)
+**Manual install** — [Download the DMG for Apple silicon or Intel](https://yumebox.yumeyuka.moe/en/guide/download#macos), open it and drag YumeBox into Applications.
 
-Choose the DMG for Apple silicon or Intel, open it and drag YumeBox into Applications. The packages are not notarized by Apple.
-
-Run this in Terminal to install the PKG for your Mac in `/Applications`.
+**Or use Terminal** — The script selects the PKG for your Mac and installs YumeBox in `/Applications`.
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+The macOS packages are not notarized by Apple.
 
 ### Linux
 
-[Download for Linux](https://yumebox.yumeyuka.moe/en/guide/download#linux)
-
-On x64 and ARM64, run this as a regular user. The script selects a DEB, RPM or AppImage for your distribution.
+**Install with a script** — Run this as a regular user. The script selects a DEB, RPM or AppImage for your distribution and architecture.
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
 
+**Or install manually** — [Download a Linux package for x64 or ARM64](https://yumebox.yumeyuka.moe/en/guide/download#linux).
+
 ### OpenWrt
 
-[Download OpenWrt packages](https://yumebox.yumeyuka.moe/en/guide/download#openwrt)
+Supports 24.10, 25.12 and SNAPSHOT. After installation, open Services → YumeBox in LuCI.
 
-Choose the archive for your CPU and firmware (24.10, 25.12 or SNAPSHOT). After installation, open Services → YumeBox in LuCI.
-
-Connect to the router over SSH as root. This command installs the standalone packages without adding a feed.
+**Install over SSH** — Log in to the router as `root` and run this command to install standalone packages without adding a feed.
 
 ```sh
 installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   ash -c "$installer" yumebox-install --archive
 ```
 
-For updates from a signed feed, replace `--archive` with `--feed-only`, then install `luci-app-yumebox` in LuCI.
+**Or install manually** — [Download the archive for your firmware and CPU](https://yumebox.yumeyuka.moe/en/guide/download#openwrt) and follow the [offline installation guide](https://yumebox.yumeyuka.moe/en/guide/install#openwrt).
+
+To use a signed feed instead, replace `--archive` with `--feed-only` in the command above, then install `luci-app-yumebox` in LuCI.
 
 ### Web
 

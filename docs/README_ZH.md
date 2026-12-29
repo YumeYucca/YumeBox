@@ -25,17 +25,13 @@ YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、
 
 ### Android
 
-[下载 Android APK](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
-
-需要 Android 13 或更高版本及 ARM64 设备。下载后打开 APK，按提示安装。
+在 Android 13 及以上的 ARM64 设备上[下载 APK](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)，打开后按提示安装。
 
 ### Windows
 
-[手动下载 Windows 安装包](https://yumebox.yumeyuka.moe/guide/download#windows)
+**手动安装**　[下载 x64 或 ARM64 安装包](https://yumebox.yumeyuka.moe/guide/download#windows)，运行 EXE。使用便携版时，完整解压 ZIP 即可。
 
-选择 x64 或 ARM64，运行 EXE 安装，或解压 ZIP 使用便携版。
-
-打开 PowerShell，运行以下命令为当前用户安装。
+**或用 PowerShell 一键安装**　运行以下命令，为当前用户安装。
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
@@ -43,42 +39,42 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 
 ### macOS
 
-[下载 macOS 安装包](https://yumebox.yumeyuka.moe/guide/download#macos)
+**手动安装**　[下载适用于 Apple 芯片或 Intel 的 DMG](https://yumebox.yumeyuka.moe/guide/download#macos)，打开后将 YumeBox 拖入「应用程序」。
 
-按 Apple 芯片或 Intel 选择 DMG，打开后将 YumeBox 拖入「应用程序」。安装包未经 Apple 公证。
-
-在终端运行，脚本会选择匹配芯片的 PKG 并安装到 `/Applications`。
+**或用终端一键安装**　脚本会自动选择匹配的 PKG 并安装到 `/Applications`。
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+macOS 安装包未经 Apple 公证。
 
 ### Linux
 
-[下载 Linux 安装包](https://yumebox.yumeyuka.moe/guide/download#linux)
-
-支持 x64 和 ARM64。以普通用户在终端运行以下命令，脚本会根据发行版选择 DEB、RPM 或 AppImage。
+**一键安装**　以普通用户在终端运行以下命令，脚本会根据发行版和架构选择 DEB、RPM 或 AppImage。
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
 
+**或手动安装**　[下载适用于 x64 或 ARM64 的 Linux 安装包](https://yumebox.yumeyuka.moe/guide/download#linux)。
+
 ### OpenWrt
 
-[下载 OpenWrt 安装包](https://yumebox.yumeyuka.moe/guide/download#openwrt)
+支持 24.10、25.12 和 SNAPSHOT。安装后在 LuCI 的「服务 → YumeBox」中启动。
 
-支持 24.10、25.12 和 SNAPSHOT。按固件与 CPU 架构选择压缩包。安装后在 LuCI 的「服务 → YumeBox」中启动。
-
-通过 SSH 以 root 登录路由器后运行。此命令安装独立包，不添加软件源。
+**SSH 一键安装**　以 `root` 登录路由器，运行以下命令安装独立包，不添加软件源。
 
 ```sh
 installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   ash -c "$installer" yumebox-install --archive
 ```
 
-如需通过签名软件源更新，将命令末尾的 `--archive` 换成 `--feed-only`，再从 LuCI 安装 `luci-app-yumebox`。
+**或手动安装**　按固件版本和 CPU 架构[下载压缩包](https://yumebox.yumeyuka.moe/guide/download#openwrt)，按[离线安装指南](https://yumebox.yumeyuka.moe/guide/install#openwrt)安装。
+
+如需使用签名软件源，将上面的 `--archive` 换成 `--feed-only`，再从 LuCI 安装 `luci-app-yumebox`。
 
 ### Web
 

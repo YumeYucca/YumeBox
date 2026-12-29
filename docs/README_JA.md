@@ -25,17 +25,13 @@ YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [My
 
 ### Android
 
-[Android APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&platform=android&arch=arm64&format=apk&output=redirect)
-
-Android 13 以降の ARM64 端末が必要です。ダウンロードした APK を開き、画面の指示に従ってください。
+Android 13 以降の ARM64 端末で [APK をダウンロード](https://update.yumebox.yumeyuka.moe/api/downloads?platform=android&output=redirect)し、開いてインストールします。
 
 ### Windows
 
-[Windows 版を手動でダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)
+**手動でインストール**　[x64 または ARM64 用のパッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#windows)し、EXE を実行します。ポータブル版は ZIP をすべて展開します。
 
-x64 または ARM64 を選び、EXE を実行するか、ポータブル版の ZIP を展開します。
-
-PowerShell で次のコマンドを実行すると、現在のユーザー向けにインストールされます。
+**または PowerShell でインストール**　次のコマンドを実行すると、現在のユーザー向けにインストールされます。
 
 ```powershell
 irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
@@ -43,42 +39,42 @@ irm https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.ps1 | iex
 
 ### macOS
 
-[macOS 版をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#macos)
+**手動でインストール**　[Apple シリコンまたは Intel 用の DMG をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#macos)して開き、YumeBox を「アプリケーション」にドラッグします。
 
-Apple シリコンまたは Intel 用の DMG を開き、YumeBox を「アプリケーション」にドラッグします。Apple の公証は受けていません。
-
-ターミナルで実行すると、Mac に合った PKG が選択され、`/Applications` にインストールされます。
+**またはターミナルでインストール**　Mac に合った PKG を自動で選択し、`/Applications` にインストールします。
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
+
+macOS 用パッケージは Apple の公証を受けていません。
 
 ### Linux
 
-[Linux 版をダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)
-
-x64 と ARM64 に対応しています。一般ユーザーで次のコマンドを実行すると、ディストリビューションに合う DEB、RPM、AppImage が選ばれます。
+**スクリプトでインストール**　一般ユーザーで次のコマンドを実行します。ディストリビューションとアーキテクチャに応じて DEB、RPM、AppImage を自動選択します。
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   sh -c "$installer" yumebox-install
 ```
 
+**または手動でインストール**　[x64 または ARM64 用の Linux パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#linux)します。
+
 ### OpenWrt
 
-[OpenWrt パッケージをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)
+24.10、25.12、SNAPSHOT に対応しています。インストール後は LuCI の「サービス → YumeBox」から起動します。
 
-ファームウェア（24.10、25.12、SNAPSHOT）と CPU に合うアーカイブを選びます。インストール後は LuCI の「サービス → YumeBox」から起動します。
-
-SSH でルーターに root としてログインし、以下を実行します。フィードは追加されません。
+**SSH でインストール**　ルーターに `root` としてログインし、次のコマンドを実行します。フィードは追加されません。
 
 ```sh
 installer=$(wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh) &&
   ash -c "$installer" yumebox-install --archive
 ```
 
-署名付きフィードから更新するには、末尾の `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
+**または手動でインストール**　[ファームウェアと CPU に合うアーカイブをダウンロード](https://yumebox.yumeyuka.moe/ja/guide/download#openwrt)し、[オフラインインストールの手順](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt)に従ってください。
+
+署名付きフィードを使う場合は上のコマンドの `--archive` を `--feed-only` に置き換えて実行し、LuCI で `luci-app-yumebox` をインストールします。
 
 ### Web
 
