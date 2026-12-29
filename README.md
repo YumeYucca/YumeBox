@@ -5,6 +5,8 @@
 
 **High performance. Clean design.**
 
+Your profile is an agreement between you and the core. A written rule and a switch on a screen can express the same choice. The interface may vary by device. The meaning of the agreement should stay the same.
+
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Install & update](https://yumebox.yumeyuka.moe/en/guide/install) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/en/guide/install#openwrt) · [Code signing policy](CODE_SIGNING.md)

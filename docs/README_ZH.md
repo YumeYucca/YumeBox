@@ -5,6 +5,8 @@
 
 **高性能代理客户端，也可以很好看**
 
+配置是你与内核之间的约定。一行规则与一个开关，或许是同一个选择的两种写法。界面可以因设备而异，约定的含义应当始终如一。
+
 [![已收录于 Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
 **[下载](https://yumebox.yumeyuka.moe/download)** · [安装和更新](https://yumebox.yumeyuka.moe/guide/install) · [更新日志](https://yumebox.yumeyuka.moe/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/guide/install#openwrt) · [代码签名政策](../CODE_SIGNING.md "Code signing policy")

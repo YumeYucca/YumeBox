@@ -5,6 +5,8 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
+Профиль — это соглашение между вами и ядром. Одно и то же решение можно выразить строкой в файле правил или положением переключателя на экране. Интерфейс может меняться от устройства к устройству, а смысл соглашения должен оставаться прежним.
+
 [![В каталоге Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Установка и обновление](https://yumebox.yumeyuka.moe/ru/guide/install) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/ru/guide/install#openwrt) · [Политика подписи кода](../CODE_SIGNING.md "Code signing policy")

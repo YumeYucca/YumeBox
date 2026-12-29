@@ -5,6 +5,8 @@
 
 **高性能なプロキシを、美しい UI で。**
 
+プロファイルは、あなたとコアの間の約束です。一行のルールと画面上のスイッチが、同じ選択を表すこともあります。端末ごとに画面が変わっても、約束の意味は変わるべきではありません。
+
 [![Awesome MyGo に掲載](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [インストールと更新](https://yumebox.yumeyuka.moe/ja/guide/install) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/ja/guide/install#openwrt) · [コード署名ポリシー](../CODE_SIGNING.md "Code signing policy")
