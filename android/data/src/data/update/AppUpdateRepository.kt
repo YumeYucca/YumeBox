@@ -133,7 +133,7 @@ class AppUpdateRepository {
 
     private companion object {
         const val RELEASES = "https://github.com/YumeYucca/YumeBox/releases"
-        const val NIGHTLY_TAG = "pre-release"
+        const val NIGHTLY_TAG = "nightly"
         val STABLE_VERSION = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
         val APK_FILE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*\\.apk")
         val SHA256 = Regex("[0-9a-f]{64}")

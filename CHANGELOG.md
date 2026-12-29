@@ -59,7 +59,7 @@ YumeBox 1.1.0 brings the first desktop apps for Windows, macOS and Linux, a LuCI
 - The download page recommends a package for your device. PowerShell and shell installers select the stable build for your system and architecture.
 - Windows x64 and ARM64 each have an EXE installer and a portable ZIP. Extract the entire ZIP to keep profiles and settings in the `data` folder beside `YumeBox.exe`.
 - Linux x64 and ARM64 builds come as DEB, RPM, AppImage and tar.gz. macOS offers DMG, PKG and ZIP for Intel and Apple silicon. The macOS packages are not notarized by Apple.
-- [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) keeps the latest build for each platform on one page. Stable versions remain available under their own tags.
+- [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/nightly) keeps the latest build for each platform on one page. Stable versions remain available under their own tags.
 - Stable filenames include the version, such as `v1.1.0`. Nightly filenames use the build date and number. An update for one platform keeps the latest working downloads for the others.
 - OpenWrt Nightly updates common x86_64 and ARM64 targets first. A full build runs every three days. Other targets keep their last signed packages between full builds.
 

@@ -124,7 +124,7 @@ func parse(data []byte, channel, system, arch string) (*Release, source, error) 
 	}
 	tag := "v" + m.VersionName
 	if channel == Nightly && nightlyName.MatchString(m.VersionName) {
-		tag = "pre-release"
+		tag = Nightly
 	} else if channel != Stable || !stableName.MatchString(m.VersionName) {
 		return nil, source{}, errors.New("invalid desktop version")
 	}

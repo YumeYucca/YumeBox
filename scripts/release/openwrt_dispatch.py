@@ -6,7 +6,7 @@ import re
 import subprocess
 from time import sleep
 
-from assets import digest, release_groups
+from assets import NIGHTLY_TAG, digest, release_groups
 
 
 FEED_REPO = 'YumeYucca/OpenWrt'
@@ -33,7 +33,7 @@ def push_json(root, path, data, message, *, branch='main'):
 
 def remote_assets(tag):
     release = json.loads(subprocess.check_output(['gh', 'api', f'repos/{FEED_REPO}/releases/tags/{tag}']))
-    if release['draft'] or release['tag_name'] != tag or (tag == 'pre-release' and not release['prerelease']):
+    if release['draft'] or release['tag_name'] != tag or (tag == NIGHTLY_TAG and not release['prerelease']):
         raise ValueError(f'Unexpected OpenWrt release for {tag}')
     return {a['name']: a for a in release['assets']}
 

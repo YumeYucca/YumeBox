@@ -112,7 +112,7 @@ class FeedTest(unittest.TestCase):
         nightly = openwrt_feed.nightly
         remote = {}
         builds = {}
-        release = dict(id=7, tag_name='pre-release', prerelease=True, draft=False, body=nightly.NIGHTLY_NOTES)
+        release = dict(id=7, tag_name='nightly', prerelease=True, draft=False, body=nightly.NIGHTLY_NOTES)
 
         def upload(request):
             for name, source in request['sources'].items():
@@ -154,7 +154,7 @@ class FeedTest(unittest.TestCase):
                 commits.assert_not_called()
                 public.rename(f'public-{code}')
                 self.assertTrue(all(entry['href'].startswith(
-                    'https://github.com/YumeYucca/OpenWrt/releases/download/pre-release/')
+                    'https://github.com/YumeYucca/OpenWrt/releases/download/nightly/')
                     for entry in catalog.get('common', catalog)['assets'].values()))
 
     def test_quick_and_late_full_publish_independently(self):

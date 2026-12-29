@@ -27,7 +27,7 @@ icon: router
 wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --nightly --feed-only
 ```
 
-**稳定版** 需等[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)有配套的[签名软件源](https://github.com/YumeYucca/OpenWrt/releases)后才能使用。例如，`v1.1.0` 对应 `feed-v1.1.0`，其中包含 `install.sh`、`feed.json` 和软件包索引。每夜版软件源使用独立的 `pre-release` 标签。
+**稳定版** 需等[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)有配套的[签名软件源](https://github.com/YumeYucca/OpenWrt/releases)后才能使用。例如，`v1.1.0` 对应 `feed-v1.1.0`，其中包含 `install.sh`、`feed.json` 和软件包索引。每夜版软件源使用独立的 `nightly` 标签。
 
 ```sh
 wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --feed-only

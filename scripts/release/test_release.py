@@ -91,7 +91,7 @@ class ReleaseTest(unittest.TestCase):
         check_stable_upgrade(version, 'v1.9.9')
         check_stable_upgrade(version, 'v1.9.9', 6999)
         for tag, code in [('v1.10.0', 6999), ('v1.11.0', 6999), ('v1.11.0', None),
-                          ('v1.9.9', 7000), ('v1.9.9', 7001), ('pre-release', None)]:
+                          ('v1.9.9', 7000), ('v1.9.9', 7001), ('nightly', None)]:
             with self.subTest(tag=tag, code=code), self.assertRaises(ValueError):
                 check_stable_upgrade(version, tag, code)
 
@@ -119,21 +119,21 @@ class ReleaseTest(unittest.TestCase):
                 return manifest
 
             publish('v1.8.0', 8)
-            publish('pre-release', 9)
+            publish('nightly', 9)
             latest = publish('v1.10.0', 10)
             publish('v1.9.0', 9)
-            rolling = publish('pre-release', 13)
+            rolling = publish('nightly', 13)
             self.assertEqual({p.stem: json.loads(p.read_text()) for p in Path('gateway/catalogs').glob('*.json')},
-                             {'latest': latest, 'pre-release': rolling})
+                             {'latest': latest, 'nightly': rolling})
 
     def test_component_release_urls_and_upload_routing(self):
         repo = 'YumeYucca/YumeBox'
-        for tag in ('v1.1.0', 'pre-release'):
-            stamp = '261228.9230' if tag == 'pre-release' else tag
+        for tag in ('v1.1.0', 'nightly'):
+            stamp = '261228.9230' if tag == 'nightly' else tag
             name = f'YumeBox-openwrt-x86_64-25.12-{stamp}.tar.gz'
             targets = {name: dict(platform='openwrt', firmware='25.12', arch='x86_64', format='tar.gz')}
             sizes = dict.fromkeys([name, 'latest.json', 'SHA256SUMS'], 1)
-            if tag != 'pre-release':
+            if tag != 'nightly':
                 sizes['feed.json'] = 1
             catalog = download_catalog(repo, tag, targets, sizes, dict.fromkeys(sizes, 'a' * 64))
             self.assertEqual(catalog['packages']['openwrt'][0]['href'],
@@ -147,7 +147,7 @@ class ReleaseTest(unittest.TestCase):
             package = Path(name)
             web = Path(f'YumeBox-web-{stamp}.zip')
             nightly.upload([package, web])
-            upload.assert_called_once_with(['gh', 'release', 'upload', 'pre-release', package, web], check=True)
+            upload.assert_called_once_with(['gh', 'release', 'upload', 'nightly', package, web], check=True)
 
     def test_stable_dispatch_excludes_only_feed_assets_from_main_release(self):
         version = ci_version('stable', 123)
@@ -347,7 +347,7 @@ class ReleaseTest(unittest.TestCase):
                             z.writestr(exe, b'signed')
                 else:
                     (folder / name).write_bytes(b'fixture')
-            manifest = desktop_manifest(folder, version, 'owner/repo', 'pre-release', sha, 'notes')
+            manifest = desktop_manifest(folder, version, 'owner/repo', 'nightly', sha, 'notes')
             self.assertEqual(len(manifest['archives']), 6)
             for target, archive in manifest['archives'].items():
                 path = folder / archive['url'].split('/')[-1]
@@ -370,7 +370,7 @@ class ReleaseTest(unittest.TestCase):
                              {DESKTOP_MANIFEST, *update_archives(version)})
             with patch.dict(os.environ, MYGO_UPDATER_PRIVATE_KEY=base64.b64encode(bytes(64)).decode()):
                 with self.assertRaisesRegex(ValueError, 'keys do not match'):
-                    desktop_manifest(folder, version, 'owner/repo', 'pre-release', sha, 'notes')
+                    desktop_manifest(folder, version, 'owner/repo', 'nightly', sha, 'notes')
 
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
@@ -381,7 +381,7 @@ class ReleaseTest(unittest.TestCase):
                 folder.mkdir()
                 names = release_files(v, scope)
                 tag = release_tag(v)
-                self.assertEqual(tag, 'pre-release')
+                self.assertEqual(tag, 'nightly')
                 preview = report(v, scope=scope)
                 self.assertIn(f'{total} assets', preview)
                 for name in names:
@@ -406,9 +406,9 @@ class ReleaseTest(unittest.TestCase):
                     self.assertIn('  latest.json\n', (folder / 'SHA256SUMS').read_text())
                     manifest = json.loads((folder / 'latest.json').read_text(encoding='utf8'))
                     self.assertEqual(manifest['packages'][0]['sha256'], digest(folder / apk_name(v)))
-                    self.assertEqual(manifest['releaseUrl'], 'https://github.com/test/YumeBox/releases/tag/pre-release')
+                    self.assertEqual(manifest['releaseUrl'], 'https://github.com/test/YumeBox/releases/tag/nightly')
                     self.assertEqual(manifest['packages'][0]['downloadUrl'],
-                                     f'https://github.com/test/YumeBox/releases/download/pre-release/{apk_name(v)}')
+                                     f'https://github.com/test/YumeBox/releases/download/nightly/{apk_name(v)}')
         with self.assertRaises(ValueError):
             release_files(ci_version('pr', 123, '12345678'))
 
@@ -483,7 +483,7 @@ class RollingNightlyTest(unittest.TestCase):
     """Exercise publishing, including failed swaps, without access to a GitHub repository."""
 
     def setUp(self):
-        self.release = dict(id=7, tag_name='pre-release', draft=True, prerelease=True, body=EXPECTED_NIGHTLY_NOTES)
+        self.release = dict(id=7, tag_name='nightly', draft=True, prerelease=True, body=EXPECTED_NIGHTLY_NOTES)
         self.files = {}
         self.tag = ''
         self.fail_swap = False
@@ -524,9 +524,9 @@ class RollingNightlyTest(unittest.TestCase):
         elif path == 'releases/7':
             self.release.update(fields)
             return self.release.copy()
-        elif path == 'git/ref/tags/pre-release':
+        elif path == 'git/ref/tags/nightly':
             return {'object': {'sha': self.tag}}
-        elif path == 'git/refs/tags/pre-release':
+        elif path == 'git/refs/tags/nightly':
             self.tag = fields['sha']
         else:
             self.fail(path)
@@ -792,28 +792,29 @@ class RollingNightlyTest(unittest.TestCase):
             self.roll(2, 'android', website_catalog=path)
             manifest = json.loads(path.read_text(encoding='utf8'))
 
-        self.assertEqual(manifest['tag'], 'pre-release')
+        self.assertEqual(manifest['tag'], 'nightly')
         self.assertIn(previous, self.files)
         expected = (set(before['desktop']['downloads']) | set(before['pages']['downloads'])
                     | set(before[nightly.OPENWRT_EXTRA]['downloads']))
         android, = manifest['packages']['android']
         checked = f'YumeBox-android-arm64-{nightly_stamp(2)}.apk'
         expected.add(checked)
-        self.assertEqual(android['href'], f'https://github.com/owner/repo/releases/download/pre-release/{checked}')
+        self.assertEqual(android['href'], f'https://github.com/owner/repo/releases/download/nightly/{checked}')
         self.assertEqual({item['name']: (item['size'], item['sha256'])
                           for files in manifest['packages'].values() for item in files}, {
             name: (len(self.files[name]), hashlib.sha256(self.files[name]).hexdigest()) for name in expected
         })
         self.assertTrue(manifest['checksums'])
         self.assertEqual(manifest['assets'], {
-            name: dict(href=f'https://github.com/owner/repo/releases/download/pre-release/{name}',
+            name: dict(href=f'https://github.com/owner/repo/releases/download/nightly/{name}',
                        size=len(self.files[name]), sha256=hashlib.sha256(self.files[name]).hexdigest())
             for name in ('latest.json', DESKTOP_MANIFEST, 'SHA256SUMS')
         })
 
     def test_failed_openwrt_migration_forces_full_matrix_until_repaired(self):
         with patch.object(nightly, 'find_release', return_value=None):
-            self.assertFalse(nightly.needs_full_openwrt())
+            self.assertTrue(nightly.needs_full_openwrt())
+        self.assertTrue(nightly.needs_full_openwrt())
         self.roll(1, 'all')
         self.assertFalse(nightly.needs_full_openwrt())
         builds = nightly.managed_builds(self.release)

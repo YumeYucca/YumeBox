@@ -65,7 +65,7 @@ jobs:
   download:
     needs: check
     if: needs.check.outputs.download == 'true' && vars.DEPLOY_DOWNLOAD_GATEWAY == 'true'
-    uses: YumeYucca/Download/.github/workflows/deploy.yml@7589ce9ff39a3ac7152c07d354a8c2f424177d7b
+    uses: YumeYucca/Download/.github/workflows/deploy.yml@da9eda9deb7378a5dc7809b6a6c5d27c2438a1e6
     with:
       revision: ${{ needs.check.outputs.gateway }}
     secrets:

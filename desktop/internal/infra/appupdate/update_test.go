@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-const nightly = `{"schemaVersion":1,"channel":"nightly","versionName":"1.1.0-n.1234abcd","versionCode":5900,"notes":"- Desktop fix\n","releaseUrl":"https://github.com/YumeYucca/YumeBox/releases/tag/pre-release","archives":{"darwin-arm64":{"url":"https://github.com/YumeYucca/YumeBox/releases/download/pre-release/YumeBox-macos-arm64-261229.5900.tar.gz","size":123,"signature2":"signature"}}}`
+const nightly = `{"schemaVersion":1,"channel":"nightly","versionName":"1.1.0-n.1234abcd","versionCode":5900,"notes":"- Desktop fix\n","releaseUrl":"https://github.com/YumeYucca/YumeBox/releases/tag/nightly","archives":{"darwin-arm64":{"url":"https://github.com/YumeYucca/YumeBox/releases/download/nightly/YumeBox-macos-arm64-261229.5900.tar.gz","size":123,"signature2":"signature"}}}`
 
 func TestMyGoSource(t *testing.T) {
 	r, src, err := parse([]byte(nightly), Nightly, "darwin", "arm64")

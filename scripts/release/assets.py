@@ -24,7 +24,7 @@ GEO = {'assets/geoip.metadb.xz': 'geoip.metadb', 'assets/geosite.dat.xz': 'geosi
        'assets/ASN.mmdb.xz': 'GeoLite2-ASN.mmdb'}
 SIGNATURE_FILES = ['SHA256SUMS', 'SHA256SUMS.asc', 'yumebox-archive-key.asc']
 DOWNLOAD_MANIFEST = 'download-manifest.json'
-NIGHTLY_TAG = 'pre-release'
+NIGHTLY_TAG = 'nightly'
 
 
 def apk_name(version):

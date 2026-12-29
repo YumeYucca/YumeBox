@@ -4,11 +4,11 @@ set -euo pipefail
 manifest=$1
 repo=$2
 tag=$(jq -erj 'select((.packages | type) == "object" and (.packages | length) > 0 and (.assets | type) == "object") |
-  .tag | strings | select(test("^(pre-release|v[0-9]+\\.[0-9]+\\.[0-9]+)$"))' "$manifest")
+  .tag | strings | select(test("^(nightly|v[0-9]+\\.[0-9]+\\.[0-9]+)$"))' "$manifest")
 
 mkdir -p "$repo/catalogs"
-file=catalogs/pre-release.json
-if [[ $tag != pre-release ]]; then
+file=catalogs/nightly.json
+if [[ $tag != nightly ]]; then
   file=catalogs/latest.json
   # Replaying an old release must never roll back the stable channel.
   if [[ -f $repo/$file ]] && ! jq -e --arg tag "$tag" '

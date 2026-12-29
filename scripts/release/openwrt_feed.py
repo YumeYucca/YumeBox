@@ -206,7 +206,7 @@ def publish(version, run_id):
     published = baseline and baseline['code'] == code and baseline['version'] == version['base']
     build = builds.get(group, {})
     if release['draft'] or build.get('code') != code or (not published and build.get('run') != run_id):
-        raise ValueError('Expected the selected matrix currently published on pre-release')
+        raise ValueError('Expected the selected matrix currently published on nightly')
     if published:
         nightly.verify(feed_assets(), active_files(previous))
         print('This feed is already published')

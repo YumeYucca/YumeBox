@@ -258,8 +258,9 @@ def needs_full_openwrt():
     # A failed or cancelled matrix migration can leave incompatible packages
     # long after openwrt_targets.py last changed. A quick run would retain them.
     release = find_release()
-    if not release:
-        return False
+    if not release or release['draft']:
+        # A new rolling tag has no extended architectures to carry forward.
+        return True
     remote = assets(release['id'])
     builds = managed_builds(release, remote)
     if OPENWRT_EXTRA not in builds:
