@@ -1,4 +1,4 @@
-export const DownloadTables = ({ copy, platforms, downloadHref, openwrtGuide, children }) => {
+export const DownloadTables = ({ copy, platforms, channel, downloadHref, openwrtGuide, children }) => {
   const sections = Array.isArray(children) ? children : [children];
 
   useEffect(() => {
@@ -16,7 +16,7 @@ export const DownloadTables = ({ copy, platforms, downloadHref, openwrtGuide, ch
     return archName + " · " + formatName;
   }
 
-  function packageTable({ os, name, channels }, files, firmware = "") {
+  function packageTable({ os, name }, files, firmware = "") {
     const label = firmware ? name + " " + firmware : name;
     return (
       <table aria-label={label}>
@@ -26,15 +26,15 @@ export const DownloadTables = ({ copy, platforms, downloadHref, openwrtGuide, ch
           <th scope="col">{copy.download}</th>
         </tr></thead>
         <tbody>
-          {channels.flatMap(channel => files.map(file => (
+          {files.map(file => (
             <tr key={channel + "-" + file.arch + "-" + file.format}>
               <th scope="row">{packageName(os, file)}</th>
               <td>{copy[channel]}</td>
               <td>
-                <a href={downloadHref(channel, os, file)} aria-label={copy.download + " · " + copy[channel] + " · " + label + " · " + packageName(os, file)}>{copy.download}</a>
+                <a href={downloadHref(os, file)} aria-label={copy.download + " · " + copy[channel] + " · " + label + " · " + packageName(os, file)}>{copy.download}</a>
               </td>
             </tr>
-          )))}
+          ))}
         </tbody>
       </table>
     );
